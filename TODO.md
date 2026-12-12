@@ -5,4 +5,3 @@ When an item is fully implemented it is removed from this list, its detail file 
 deleted, and the implemented behavior is described in the spec.
 
 - **2** — [Make the admin UI agent-friendly](TODO/2-make-the-admin-ui-agent-friendly.md)
-- **6** — [Prune configuration history after a retention window](TODO/6-configuration-history-retention.md)

@@ -37,6 +37,9 @@ public sealed class PhoApp : IDisposable
 
     public LogCapture Logs { get; } = new();
 
+    /// <summary>The app's clock; shift it to make changes at another time.</summary>
+    public TestClock Clock { get; } = new();
+
     public bool IsStarted => _factory is not null;
 
     public int AdminPort => Settings.TryGetValue("Pho:AdminPort", out var v) && v is not null ? int.Parse(v) : DefaultAdminPort;
@@ -93,7 +96,10 @@ public sealed class PhoApp : IDisposable
             builder.UseStaticWebAssets();
             builder.ConfigureLogging(logging => logging.AddProvider(Logs));
             builder.ConfigureServices(services =>
-                services.AddTransient<IStartupFilter, HostPortAsLocalPort>());
+            {
+                services.AddTransient<IStartupFilter, HostPortAsLocalPort>();
+                services.AddSingleton<TimeProvider>(Clock);
+            });
         });
     }
 

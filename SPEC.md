@@ -56,7 +56,7 @@ the same endpoint without editing test code.
 - A helper for HTTP Basic authentication credentials.
 - Light and dark themes.
 - Export of the whole mock configuration to a file, and import from such a file.
-- Persistent storage that survives restarts, and configurable retention of received requests.
+- Persistent storage that survives restarts, and configurable retention.
 - A single shared instance: one global set of stubs for everyone.
 - An agent interface through which AI agents do everything the admin interface offers (F13).
 
@@ -293,8 +293,7 @@ Names and values are separate decisions and are answered differently.
   the current position; those changes can no longer be redone.
 - **H-7** Restoring a revision reproduces it exactly, including stub identities, so a
   restored stub is the same stub, not a copy.
-- **H-8** Configuration history is kept indefinitely: no revision is ever removed
-  automatically, so undo can always reach back to the empty baseline.
+- **H-8** Revisions older than the configuration-history retention window (see 10) are removed automatically, and undo cannot reach past the oldest remaining revision.
 - **H-9** There is no per-stub history and no way to revert one stub in isolation; only the
   whole-configuration undo and redo exist.
 - **H-10** History is separate from the received-request log: it records configuration, not
@@ -513,7 +512,7 @@ For each request:
 - **F6.3 Cascade.** Undoing a cascading group delete restores the whole deleted subtree in one
   step (H-5).
 - **F6.4 New change clears redo** (H-6).
-- **F6.5 Unbounded depth** (H-8): undo can always reach back to the empty configuration.
+- **F6.5 Bounded by retention** (H-8).
 - **F6.6 Availability.** Undo is offered only while there is something to undo, and redo only
   while there is something to redo.
 - **F6.7** Undo and redo are global: they act on the shared configuration, whoever made the
@@ -844,6 +843,7 @@ configuration at all:
 | Admin sub-path | none (served at the host root) | The prefix under which a reverse proxy serves the admin interface (N-6). |
 | Storage location | a local default | Where the persistent configuration, history and log are kept. |
 | Received-request retention | 1 day | Received requests older than this are removed automatically. |
+| Configuration-history retention | 1 year | Revisions older than this are removed automatically; bounds undo depth. |
 
 ## 11. Quality requirements
 
@@ -860,10 +860,10 @@ configuration at all:
 
 ### 11.2 Retention
 
-- **Y-5** The received-request log is bounded by its retention setting rather than growing
-  without limit. Configuration history is not pruned (H-8).
+- **Y-5** The received-request log and the configuration history are bounded by their retention settings rather than growing without limit.
 - **Y-6** Pruning is automatic and age-based. Received requests past the window are removed no
-  later than the next time a request is recorded.
+  later than the next time a request is recorded; revisions past the window are removed
+  automatically and undo depth is limited to what remains.
 
 ### 11.3 Concurrency and consistency
 

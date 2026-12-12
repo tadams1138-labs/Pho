@@ -93,4 +93,54 @@ public class ConfigHistoryIntegrationTests : IDisposable
         history.Revisions.Should().OnlyContain(r => r.CreatedAt > DateTimeOffset.UtcNow.AddMinutes(-1));
         history.CurrentSequence.Should().Be(2);
     }
+
+    // ---- retention (H-8) ----------------------------------------------------------------------
+
+    private sealed class ShiftedClock : TimeProvider
+    {
+        public TimeSpan Offset { get; set; }
+        public override DateTimeOffset GetUtcNow() => System.GetUtcNow() + Offset;
+    }
+
+    [Fact]
+    public async Task Recording_prunes_persisted_revisions_older_than_the_window_and_undo_stops_at_the_floor()
+    {
+        var clock = new ShiftedClock();
+        var history = new ConfigHistoryService(
+            new EfConfigHistoryStore(_context), new ConfigHistoryRetention { Value = TimeSpan.FromDays(365) }, clock);
+
+        clock.Offset = TimeSpan.FromDays(-500);
+        await AddStub("a");
+        await history.RecordAsync("first");
+        clock.Offset = TimeSpan.FromDays(-400);
+        await AddStub("b");
+        await history.RecordAsync("second");
+        clock.Offset = TimeSpan.Zero;
+        await AddStub("c");
+        await history.RecordAsync("third");
+
+        (await _context.ConfigRevisions.Select(r => r.Sequence).OrderBy(s => s).ToListAsync()).Should().Equal(2, 3);
+
+        await history.UndoAsync();
+        await history.UndoAsync();
+        (await _stubs.ListAsync()).Select(s => s.Name).Should().BeEquivalentTo("a", "b");
+
+        // A fresh service (e.g. after a restart) still cannot reach the pruned baseline.
+        var reopened = new ConfigHistoryService(new EfConfigHistoryStore(_context));
+        (await reopened.CanUndoAsync()).Should().BeFalse();
+        (await reopened.ListAsync()).Revisions.First().CreatedAt
+            .Should().BeCloseTo(DateTimeOffset.UtcNow.AddDays(-400), TimeSpan.FromMinutes(1));
+    }
+
+    [Fact]
+    public async Task Deleting_revisions_before_a_sequence_keeps_that_revision_and_later_ones()
+    {
+        var store = new EfConfigHistoryStore(_context);
+        foreach (var sequence in new[] { 1, 2, 3 })
+            await store.AppendRevisionAsync(sequence, $"r{sequence}", ConfigSnapshot.Empty, DateTimeOffset.UtcNow);
+
+        await store.DeleteRevisionsBeforeAsync(2);
+
+        (await store.ListRevisionsAsync()).Select(r => r.Sequence).Should().Equal(2, 3);
+    }
 }

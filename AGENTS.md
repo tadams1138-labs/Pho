@@ -77,7 +77,7 @@ stub = `Stub`; matching rules = `RequestMatcher` (method `HttpMethodMatch`, path
 `ConfigRevision` (stored as `ConfigRevisionRecord`: Sequence, CreatedAt, Summary, StateJson; current
 position in the single-row `HistoryState`); resolution = `MockResolver`/`MockServer`; configuration change (one action = one revision, shared by
 UI and agent interface) = `ConfigurationCommands` (refusal = `CommandRejectedException`); history
-list = `ConfigHistory`/`ConfigRevisionInfo`; agent interface = `Pho.Web.Mcp`; editor draft =
+list = `ConfigHistory`/`ConfigRevisionInfo`; history retention = `ConfigHistoryRetention`, undo floor = `HistoryFloor`; agent interface = `Pho.Web.Mcp`; editor draft =
 `StubDraft`; tree = `GroupTree`, `TreeFlattener`, `TreeRow`, `TreeSelection`, `TreeDeletion`,
 `TreeMoveRules`, `TreeExpansion`, `TreeStubSelection`; group rename = `ConfigurationCommands.RenameGroupAsync` + inline form in `GroupTreeView` (`GroupRename` event); matched stubs of a received request = `MatchedStubNames.Resolve` -> `MatchedStub(Id, Name)` (looked up from current stubs at display time via `StubLabel.For`; a deleted stub shows as `deleted stub <id>`; nothing stored, no schema change; the UI summary shows `matched: <name>`, the detail lists them, MCP `get_received_request` adds `matchedStubs`); Basic helper = `BasicAuth`; body helpers =
 `BodyFormatter`; import modes = `ImportMode.ReplaceAll/Merge`.
@@ -162,13 +162,26 @@ list = `ConfigHistory`/`ConfigRevisionInfo`; agent interface = `Pho.Web.Mcp`; ed
   undo atomic. Logically a full snapshot per revision; any retained revision must restore exactly.
   Current implementation stores full JSON snapshots; sequence 0 is the implicit empty baseline
   (never stored); restore deletes and re-inserts all stubs and groups preserving ids.
+- **History retention (SPEC.md H-8).** `ConfigHistoryService` takes `ConfigHistoryRetention`
+  (from `Pho:ConfigHistoryRetentionDays`) and a `TimeProvider` (`TimeProvider.System`, registered
+  with `TryAddSingleton`; tests substitute a shifted clock). Revisions are stamped with the clock's
+  time (`AppendRevisionAsync(..., createdAt)`). The undo floor is `HistoryFloor.Of(revisions,
+  current, cutoff)`: the newer of (a) the newest revision at or before the current one whose
+  `CreatedAt` is older than `now - window` (its snapshot is the configuration when the window
+  began, so the changes inside the window stay undoable) and (b) the oldest stored revision once
+  revision 1 is gone; capped at the current sequence, 0 = empty baseline. It is derived from the
+  stored revisions, so there is no extra column and existing databases work unchanged (EnsureCreated
+  never alters an existing schema). `RecordAsync` prunes physically (`DeleteRevisionsBeforeAsync(floor)`)
+  after appending, so the current revision and its redo revisions are never removed. `CanUndo` is
+  `current > floor`; `ListAsync` (UI and `get_history`) lists revisions from the floor on.
 - **Persistence.** EF Core + SQLite; schema created by `Database.EnsureCreated()` at start-up (not in
   `Testing`), no migrations. Stub `Request`/`Response` and received-request headers/matched ids are
   JSON columns via value converters. Matching runs in memory after loading all stubs per mock request
   (`EfStubStore.GetAll`).
 - **Configuration keys.** `ConnectionStrings:Pho` (default `Data Source=pho.db`; container
   `Data Source=/data/pho.db`); `Pho:AdminPort`, `Pho:MockPort`; `Pho:ReceivedRequestRetentionHours`
-  (default 24); `Pho:PathBase`. No key yet for configuration-history retention (not implemented).
+  (default 24); `Pho:ConfigHistoryRetentionDays` (default 365, env `Pho__ConfigHistoryRetentionDays`);
+  `Pho:PathBase`.
 - **Export format.** JSON download from admin `/export` (`application/json`, attachment
   `pho-mocks.json`): the serialized `ConfigSnapshot` { Stubs, Groups }, enums as strings. Import reads
   JSON (max 10 MB via InputFile); `JsonException` -> "The file is not valid JSON."; null Stubs/Groups

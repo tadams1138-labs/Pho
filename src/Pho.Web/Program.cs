@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using Pho.Domain;
 using Pho.Infrastructure;
 using Pho.Web;
@@ -33,6 +34,11 @@ var retentionHours = builder.Configuration.GetValue<double?>("Pho:ReceivedReques
 builder.Services.AddSingleton(new ReceivedRequestRetention { Value = TimeSpan.FromHours(retentionHours) });
 builder.Services.AddScoped<IReceivedRequestLog, EfReceivedRequestLog>();
 builder.Services.AddScoped<IConfigPorter, EfConfigPorter>();
+
+// Configuration-history retention (SPEC.md H-8): revisions older than this are pruned on record.
+var historyRetentionDays = builder.Configuration.GetValue<double?>("Pho:ConfigHistoryRetentionDays") ?? 365;
+builder.Services.AddSingleton(new ConfigHistoryRetention { Value = TimeSpan.FromDays(historyRetentionDays) });
+builder.Services.TryAddSingleton(TimeProvider.System);
 
 builder.Services.AddScoped<StubService>();
 builder.Services.AddScoped<GroupService>();

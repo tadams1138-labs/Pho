@@ -86,9 +86,15 @@ public sealed class InMemoryConfiguration
             return Task.CompletedTask;
         }
 
-        public Task AppendRevisionAsync(int sequence, string summary, ConfigSnapshot snapshot)
+        public Task AppendRevisionAsync(int sequence, string summary, ConfigSnapshot snapshot, DateTimeOffset createdAt)
         {
-            _revisions[sequence] = (new ConfigRevisionInfo(sequence, DateTimeOffset.UtcNow, summary), snapshot);
+            _revisions[sequence] = (new ConfigRevisionInfo(sequence, createdAt, summary), snapshot);
+            return Task.CompletedTask;
+        }
+
+        public Task DeleteRevisionsBeforeAsync(int sequence)
+        {
+            foreach (var key in _revisions.Keys.Where(k => k < sequence).ToList()) _revisions.Remove(key);
             return Task.CompletedTask;
         }
 

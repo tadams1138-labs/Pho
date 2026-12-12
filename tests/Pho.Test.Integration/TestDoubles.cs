@@ -70,8 +70,9 @@ public sealed class FakeConfigHistoryStore : IConfigHistoryStore
     public Task SetCurrentSequenceAsync(int sequence) => Task.CompletedTask;
     public Task<ConfigSnapshot> CaptureAsync() => Task.FromResult(ConfigSnapshot.Empty);
     public Task RestoreAsync(ConfigSnapshot snapshot) => Task.CompletedTask;
-    public Task AppendRevisionAsync(int sequence, string summary, ConfigSnapshot snapshot) => Task.CompletedTask;
+    public Task AppendRevisionAsync(int sequence, string summary, ConfigSnapshot snapshot, DateTimeOffset createdAt) => Task.CompletedTask;
     public Task TruncateAfterAsync(int sequence) => Task.CompletedTask;
+    public Task DeleteRevisionsBeforeAsync(int sequence) => Task.CompletedTask;
     public Task<ConfigSnapshot?> GetRevisionSnapshotAsync(int sequence) => Task.FromResult<ConfigSnapshot?>(null);
     public Task<IReadOnlyList<ConfigRevisionInfo>> ListRevisionsAsync()
         => Task.FromResult<IReadOnlyList<ConfigRevisionInfo>>(Array.Empty<ConfigRevisionInfo>());

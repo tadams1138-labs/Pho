@@ -1,5 +1,3 @@
-using Microsoft.EntityFrameworkCore;
-using Pho.Infrastructure;
 using Pho.Test.Acceptance.Support;
 using Reqnroll;
 
@@ -87,11 +85,15 @@ public sealed class HistorySteps(Screens ui, Configuration config, PhoApp app, E
     [Given(@"^a stub ""([^""]*)"" answering (\S+) (\S+) was created more than a year ago$")]
     public async Task CreatedLongAgo(string name, string method, string path)
     {
-        await CreateDirectly(name, method, path);
-
-        // Everything in history so far happened 400 days ago.
-        var db = app.Get<PhoDbContext>();
-        await db.ConfigRevisions.ExecuteUpdateAsync(r => r.SetProperty(x => x.CreatedAt, DateTime.UtcNow.AddDays(-400)));
+        app.Clock.Offset = TimeSpan.FromDays(-400);
+        try
+        {
+            await CreateDirectly(name, method, path);
+        }
+        finally
+        {
+            app.Clock.Offset = TimeSpan.Zero;
+        }
     }
 
     [Given(@"^a stub ""([^""]*)"" answering (\S+) (\S+) was created today$")]
