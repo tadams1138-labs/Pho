@@ -246,6 +246,17 @@ public class StubDraftTests
     }
 
     [Fact]
+    public void Validation_refuses_a_missing_status()
+    {
+        var draft = StubDraft.ForNewStub();
+        draft.Name = "n";
+        draft.Path = "/x";
+        draft.Status = null;
+
+        draft.Validate().Should().ContainSingle().Which.Should().Be("Response status is required.");
+    }
+
+    [Fact]
     public void Validation_requires_a_name_a_path_a_sane_status_and_named_headers()
     {
         var draft = StubDraft.ForNewStub();

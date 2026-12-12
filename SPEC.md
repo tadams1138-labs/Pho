@@ -356,8 +356,8 @@ For each request:
   - the path match type is regular expression and the path does not compile — "Path is not a
     valid regular expression: ‹path›";
   - the status is outside 100–599 — "Response status must be a valid HTTP status code
-    (100-599)." (a status field that is cleared or does not hold a number keeps its previous
-    value, so it never counts as missing);
+    (100-599).";
+  - the status is missing (cleared, or not a number) — "Response status is required.";
   - a query-parameter or header rule row has a value but no name — "Query parameter rules need
     a name." / "Header rules need a name.";
   - a query-parameter or header REGEX rule does not compile — "Query parameter ‹name› is not a

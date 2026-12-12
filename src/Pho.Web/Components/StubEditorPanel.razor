@@ -148,7 +148,7 @@
 
 <label>Status
     <input type="number" value="@Draft.Status"
-           @oninput="e => SetAsync(() => Draft.Status = ParseStatus(e.Value, Draft.Status))" />
+           @oninput="e => SetAsync(() => Draft.Status = ParseStatus(e.Value))" />
 </label>
 
 <details class="section" open="@(Draft.ResponseHeaders.Count > 0)">
@@ -204,6 +204,6 @@
 
     private static string Count(int count) => count == 0 ? "(none)" : $"({count})";
 
-    private static int ParseStatus(object? value, int fallback)
-        => int.TryParse(value?.ToString(), out var status) ? status : fallback;
+    private static int? ParseStatus(object? value)
+        => int.TryParse(value?.ToString(), out var status) ? status : (int?)null;
 }

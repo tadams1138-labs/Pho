@@ -145,6 +145,9 @@ list = `ConfigHistory`/`ConfigRevisionInfo`; agent interface = `Pho.Web.Mcp`; ed
     `pathType`, `path`, `queryParams`/`requestHeaders` rules `{name,type,value,ignoreCase}`,
     `bodyRule`, `status`, `responseHeaders`, `responseBody`), so `get_stub` output can be edited
     and sent back to `update_stub`. Input becomes a `StubDraft`, so validation is the editor's.
+    `StubDraft.Status` is `int?` (null = cleared in the editor, refused as "Response status is
+    required."); `StubInput.Status` stays a non-nullable `int` defaulting to 200, so an agent that
+    omits `status` gets 200.
   - Errors: `CommandRejectedException` and unknown ids become `McpException`, which the SDK returns
     as a tool result with `isError: true` and the message.
   - Resources: `pho://tree`, `pho://history`, `pho://export`, templates `pho://stubs/{id}`,
