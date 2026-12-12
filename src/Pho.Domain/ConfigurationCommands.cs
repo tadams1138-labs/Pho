@@ -99,6 +99,24 @@ public sealed class ConfigurationCommands
     }
 
     /// <summary>
+    /// Renames a group (F3.2). Renaming to the name it already has changes nothing and records
+    /// nothing.
+    /// </summary>
+    public async Task<Group> RenameGroupAsync(Guid id, string name)
+    {
+        if (string.IsNullOrWhiteSpace(name)) throw new CommandRejectedException("Group name is required.");
+
+        var trimmed = name.Trim();
+        var group = await RequireGroupAsync(id);
+        if (group.Name == trimmed) return group;
+
+        var previous = group.Name;
+        await _groups.RenameAsync(id, trimmed);
+        await _history.RecordAsync($"Renamed group '{previous}' to '{trimmed}'");
+        return await RequireGroupAsync(id);
+    }
+
+    /// <summary>
     /// Deletes every named stub and group — a group with everything inside it — as one revision
     /// (F1.9, F3). Nothing is deleted when any id is unknown.
     /// </summary>

@@ -31,6 +31,7 @@ Feature: F6 — Undo and redo configuration changes
       | disable the stub "Health"                               |
       | move the stub "Health" into "Archive"                   |
       | add a group "Disputes" inside "Payments"                |
+      | rename the group "Archive" to "Old"                     |
       | move the group "Refunds" to the top level               |
       | delete the group "Archive"                              |
 

@@ -14,5 +14,8 @@ public sealed record RowActivation(TreeRow Row, bool Ctrl = false, bool Shift = 
 /// </summary>
 public sealed record RowDrop(TreeRow Dragged, TreeRow? Target);
 
+/// <summary>The author asked for a group to be given a new name (SPEC.md F3.2).</summary>
+public sealed record GroupRename(Guid GroupId, string Name);
+
 /// <summary>A group as offered in a picker, indented to show where it sits in the tree.</summary>
 public sealed record GroupOption(Guid Id, string Label);

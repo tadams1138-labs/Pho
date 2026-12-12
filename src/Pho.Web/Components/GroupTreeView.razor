@@ -44,7 +44,31 @@
                         disabled="@(!row.HasChildren)"
                         @onclick:stopPropagation="true"
                         @onclick="() => OnToggleExpand.InvokeAsync(group.Id)">@Twisty(row)</button>
-                <span class="group">📁 @group.Name</span>
+                @if (_renamingId == group.Id)
+                {
+                    @* Inline rename form: Enter saves, Escape cancels. Keys stay inside the input so
+                       the tree's own shortcuts (space selects, Delete deletes) do not fire. *@
+                    <span class="group">📁</span>
+                    <input type="text" class="rename-input" aria-label="Group name" placeholder="Group name"
+                           value="@_renameText"
+                           @oninput="e => _renameText = e.Value?.ToString() ?? string.Empty"
+                           @onclick:stopPropagation="true"
+                           @onkeydown:stopPropagation="true"
+                           @onkeydown="OnRenameKeyDownAsync" />
+                    <button type="button" class="rename-save" aria-label="Save name of @group.Name"
+                            @onclick:stopPropagation="true"
+                            @onclick="() => CommitRenameAsync(group)">Save</button>
+                    <button type="button" class="rename-cancel" aria-label="Cancel renaming @group.Name"
+                            @onclick:stopPropagation="true"
+                            @onclick="CancelRename">Cancel</button>
+                }
+                else
+                {
+                    <span class="group">📁 @group.Name</span>
+                    <button type="button" class="rename" aria-label="Rename @group.Name"
+                            @onclick:stopPropagation="true"
+                            @onclick="() => BeginRename(group)">Rename</button>
+                }
             }
             else
             {
@@ -83,6 +107,38 @@
     [Parameter] public EventCallback<Guid> OnToggleExpand { get; set; }
     [Parameter] public EventCallback<RowDrop> OnDrop { get; set; }
     [Parameter] public EventCallback OnDeleteSelection { get; set; }
+
+    /// <summary>The author confirmed a new name for a group (SPEC.md F3.2).</summary>
+    [Parameter] public EventCallback<GroupRename> OnRename { get; set; }
+
+    private Guid? _renamingId;
+    private string _renameText = string.Empty;
+
+    private void BeginRename(Group group)
+    {
+        _renamingId = group.Id;
+        _renameText = group.Name;
+    }
+
+    private void CancelRename() => _renamingId = null;
+
+    private async Task CommitRenameAsync(Group group)
+    {
+        // A blank or unchanged name changes nothing, like a blank name for a new group (F3.1).
+        _renamingId = null;
+        if (string.IsNullOrWhiteSpace(_renameText) || _renameText.Trim() == group.Name) return;
+
+        await OnRename.InvokeAsync(new GroupRename(group.Id, _renameText));
+    }
+
+    private Task OnRenameKeyDownAsync(KeyboardEventArgs args)
+    {
+        if (_renamingId is not Guid id) return Task.CompletedTask;
+
+        if (args.Key == "Enter") return CommitRenameAsync(Rows.First(r => r.Id == id).Group!);
+        if (args.Key == "Escape") CancelRename();
+        return Task.CompletedTask;
+    }
 
     private ElementReference _treeElement;
     private TreeRow? _dragging;

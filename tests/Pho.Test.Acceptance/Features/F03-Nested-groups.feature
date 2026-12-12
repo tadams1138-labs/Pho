@@ -11,6 +11,25 @@ Feature: F3 — Organize stubs into nested groups
       When I add a group "Refunds" inside "Payments"
       Then "Refunds" is shown inside "Payments"
 
+    Scenario: Rename a group
+      Given these groups:
+        | name     |
+        | Payments |
+      And I am on the stubs screen
+      When I rename the group "Payments" to "Billing"
+      Then the stub tree shows "Billing"
+      And the stub tree does not show "Payments"
+
+    Scenario: A group name is stored without surrounding spaces and a blank name changes nothing
+      Given these groups:
+        | name     |
+        | Payments |
+      And I am on the stubs screen
+      When I rename the group "Payments" to "  Billing  "
+      Then the stub tree shows "Billing"
+      When I rename the group "Billing" to " "
+      Then the stub tree shows "Billing"
+
     Scenario: Delete an empty group
       Given these groups:
         | name     |

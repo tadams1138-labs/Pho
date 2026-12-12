@@ -79,7 +79,7 @@ position in the single-row `HistoryState`); resolution = `MockResolver`/`MockSer
 UI and agent interface) = `ConfigurationCommands` (refusal = `CommandRejectedException`); history
 list = `ConfigHistory`/`ConfigRevisionInfo`; agent interface = `Pho.Web.Mcp`; editor draft =
 `StubDraft`; tree = `GroupTree`, `TreeFlattener`, `TreeRow`, `TreeSelection`, `TreeDeletion`,
-`TreeMoveRules`, `TreeExpansion`, `TreeStubSelection`; Basic helper = `BasicAuth`; body helpers =
+`TreeMoveRules`, `TreeExpansion`, `TreeStubSelection`; group rename = `ConfigurationCommands.RenameGroupAsync` + inline form in `GroupTreeView` (`GroupRename` event); Basic helper = `BasicAuth`; body helpers =
 `BodyFormatter`; import modes = `ImportMode.ReplaceAll/Merge`.
 
 ## Development process and coding standards
@@ -136,11 +136,10 @@ list = `ConfigHistory`/`ConfigRevisionInfo`; agent interface = `Pho.Web.Mcp`; ed
   request scope. JSON is camelCase with enum names (`McpJson.Options`, based on
   `McpJsonUtilities.DefaultOptions`).
   - Tools: `list_tree`, `get_stub`, `create_stub`, `update_stub` (whole-definition replace),
-    `duplicate_stub`, `set_enabled`, `delete_items`, `move_items`, `add_group`, `get_history`,
+    `duplicate_stub`, `set_enabled`, `delete_items`, `move_items`, `add_group`, `rename_group`, `get_history`,
     `undo`, `redo`, `list_received_requests` (pageSize 1-200), `get_received_request`,
     `clear_received_requests`, `export_configuration`, `import_configuration` (`ReplaceAll`/`Merge`),
-    `format_body` (`Json`/`Xml`), `basic_auth_rule`. No `rename_group` until the UI offers renaming
-    (TODO "Rename a group from the stubs screen").
+    `format_body` (`Json`/`Xml`), `basic_auth_rule`.
   - Stub shape: `StubInput` (in) / `StubView` (out, plus `id`) mirror the editor's fields (`method`,
     `pathType`, `path`, `queryParams`/`requestHeaders` rules `{name,type,value,ignoreCase}`,
     `bodyRule`, `status`, `responseHeaders`, `responseBody`), so `get_stub` output can be edited

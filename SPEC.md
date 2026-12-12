@@ -272,7 +272,7 @@ Names and values are separate decisions and are answered differently.
 ### 5.8 Configuration history
 
 - **H-1** Every change to the configuration produces a new **configuration revision**: creating,
-  saving, duplicating, deleting, enabling, disabling or moving stubs; creating, moving or
+  saving, duplicating, deleting, enabling, disabling or moving stubs; creating, renaming, moving or
   deleting groups; and importing a file. Each revision records a sequence position,
   the time it was made, a human-readable **summary** of the change (for example "Deleted
   1 group and 3 stubs"), and the **complete configuration** after the change.
@@ -422,6 +422,9 @@ For each request:
   defaults to the group of the last activated row). A blank name does nothing; the name is
   stored with surrounding spaces removed. The parent group is expanded so the new group is
   visible.
+- **F3.2 Rename.** A group can be renamed from the tree; the new name is stored with
+  surrounding spaces removed, a blank name changes nothing, and the rename is one undoable
+  change.
 - **F3.3 Nesting.** Groups nest to any depth and the tree shows the hierarchy. Any operation
   that would make a group its own ancestor is refused.
 - **F3.4 Placement of stubs.** A stub lives in one group or at the top level; stubs at the top
@@ -646,15 +649,14 @@ AI agents connect to Pho and do everything a test author can do in the admin int
   - enable or disable stubs, delete stubs and groups, and move stubs and groups into a group or
     to the top level — several at once, where naming a group covers everything inside it, at any
     depth;
-  - add a group at the top level or inside another group;
+  - add a group at the top level or inside another group, and rename a group;
   - read the configuration history, undo and redo (F13.7);
   - list, read and clear received requests (F13.8);
   - export the configuration and import a file, replacing everything or merging (F7);
   - format and validate a JSON or XML body (F8) and build the header rule that matches HTTP Basic
     credentials (F12).
   Purely visual features — themes, keyboard navigation of the tree, spell-check hints — have no
-  agent counterpart. Renaming a group is not offered, because the admin interface does not offer
-  it either.
+  agent counterpart.
 - **F13.4 Same behavior as the admin interface.** Every change an agent makes is validated
   exactly as the admin interface validates it, a stub saved without a name is named after its
   method and path (F1.4), and the change is recorded as one configuration revision with the same

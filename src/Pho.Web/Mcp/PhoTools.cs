@@ -87,6 +87,13 @@ public sealed class PhoTools
         [Description("The parent group; omit for the top level.")] Guid? parentGroupId = null)
         => Guard(async () => GroupView.From(await _commands.AddGroupAsync(name, parentGroupId)));
 
+    [McpServerTool(Name = "rename_group")]
+    [Description("Renames a group. Renaming to the name it already has changes nothing.")]
+    public Task<GroupView> RenameGroupAsync(
+        [Description("The group to rename.")] Guid groupId,
+        [Description("The new name.")] string name)
+        => Guard(async () => GroupView.From(await _commands.RenameGroupAsync(groupId, name)));
+
     // ---- history -------------------------------------------------------------------------------
 
     [McpServerTool(Name = "get_history", ReadOnly = true)]

@@ -26,6 +26,7 @@ public sealed class AgentSteps(PhoApp app, Configuration config)
         ["delete stubs and groups"] = "delete_items",
         ["move stubs and groups"] = "move_items",
         ["add a group"] = "add_group",
+        ["rename a group"] = "rename_group",
         ["read the configuration history"] = "get_history",
         ["undo"] = "undo",
         ["redo"] = "redo",

@@ -186,6 +186,45 @@ public class ConfigurationCommandsTests
     }
 
     [Fact]
+    public async Task Renaming_a_group_stores_the_trimmed_name_in_one_revision()
+    {
+        var group = await _config.Commands.AddGroupAsync("billing", parentId: null);
+
+        var renamed = await _config.Commands.RenameGroupAsync(group.Id, "  payments ");
+
+        renamed.Name.Should().Be("payments");
+        _config.GroupRepository.Items.Values.Single().Name.Should().Be("payments");
+        _config.Summaries.Should().Equal("Added group 'billing'", "Renamed group 'billing' to 'payments'");
+    }
+
+    [Fact]
+    public async Task Renaming_a_group_to_its_current_name_records_nothing()
+    {
+        var group = await _config.Commands.AddGroupAsync("billing", parentId: null);
+
+        await _config.Commands.RenameGroupAsync(group.Id, " billing ");
+
+        _config.Summaries.Should().Equal("Added group 'billing'");
+    }
+
+    [Fact]
+    public async Task Renaming_a_group_to_a_blank_name_or_an_unknown_group_is_rejected()
+    {
+        var group = await _config.Commands.AddGroupAsync("billing", parentId: null);
+        var missing = Guid.NewGuid();
+
+        var blank = () => _config.Commands.RenameGroupAsync(group.Id, " ");
+        var unknown = () => _config.Commands.RenameGroupAsync(missing, "x");
+
+        (await blank.Should().ThrowAsync<CommandRejectedException>())
+            .Which.Errors.Should().Equal("Group name is required.");
+        (await unknown.Should().ThrowAsync<CommandRejectedException>())
+            .Which.Errors.Should().Equal($"Group {missing} does not exist.");
+        _config.GroupRepository.Items.Values.Single().Name.Should().Be("billing");
+        _config.Summaries.Should().Equal("Added group 'billing'");
+    }
+
+    [Fact]
     public async Task Deleting_a_group_cascades_in_one_revision()
     {
         var group = await _config.Commands.AddGroupAsync("billing", parentId: null);

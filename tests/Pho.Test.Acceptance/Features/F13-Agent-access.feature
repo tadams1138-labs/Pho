@@ -19,6 +19,7 @@ Feature: F13 — Agent access
       | delete stubs and groups                    |
       | move stubs and groups                      |
       | add a group                                |
+      | rename a group                             |
       | read the configuration history             |
       | undo                                       |
       | redo                                       |

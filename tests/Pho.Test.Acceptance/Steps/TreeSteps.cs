@@ -79,11 +79,11 @@ public sealed class TreeSteps(Screens ui, Configuration config)
     [When("""^I rename the group "([^"]*)" to "([^"]*)"$""")]
     public async Task Rename(string group, string name)
     {
-        await ui.ClickRow(group);
-        var rename = ui.FindButton("Rename")
-                     ?? throw new InvalidOperationException("The stubs screen offers no way to rename a group.");
-        await rename.ClickAsync(new MouseEventArgs());
-        await ui.Type(ui.Stubs.Find("input[placeholder='Group name']"), name);
+        await ui.Row(group).QuerySelector($"button[aria-label='Rename {group}']")!.ClickAsync(new MouseEventArgs());
+
+        // Only one row is ever being renamed, and a row in that state carries no label.
+        await ui.Type(ui.Stubs.Find("input[aria-label='Group name']"), name);
+        await ui.Stubs.Find("button.rename-save").ClickAsync(new MouseEventArgs());
     }
 
     [Then("""^the stub tree shows "([^"]*)"$""")]
@@ -121,7 +121,7 @@ public sealed class TreeSteps(Screens ui, Configuration config)
 
     [Then("no row carries a delete button of its own")]
     public void NoRowDeleteButtons()
-        => ui.Rows.SelectMany(r => r.QuerySelectorAll("button")).Should().OnlyContain(b => b.ClassList.Contains("twisty"));
+        => ui.Rows.SelectMany(r => r.QuerySelectorAll("button")).Should().NotContain(b => (b.GetAttribute("aria-label") ?? "").Contains("Delete") || b.TextContent.Contains("Delete"));
 
     [Then("""^the group "([^"]*)" is (expanded|collapsed)$""")]
     public void GroupState(string group, string state) => ui.IsExpanded(group).Should().Be(state == "expanded");

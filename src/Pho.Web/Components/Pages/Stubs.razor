@@ -104,7 +104,8 @@
                            OnToggleSelection="OnToggleSelectionAsync"
                            OnToggleExpand="ToggleExpand"
                            OnDrop="OnDropAsync"
-                           OnDeleteSelection="RequestDelete" />
+                           OnDeleteSelection="RequestDelete"
+                           OnRename="OnRenameGroupAsync" />
         }
     </div>
 
@@ -468,6 +469,12 @@
         if (parentId is Guid parent) _collapsed.Remove(parent);
 
         _newGroupName = "";
+        await LoadAsync();
+    }
+
+    private async Task OnRenameGroupAsync(GroupRename rename)
+    {
+        await Commands.RenameGroupAsync(rename.GroupId, rename.Name);
         await LoadAsync();
     }
 
