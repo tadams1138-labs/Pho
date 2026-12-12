@@ -78,6 +78,10 @@
 
 <div class="workspace">
     <div class="tree-pane">
+        @if (_renameError is not null)
+        {
+            <p class="err rename-error" role="alert">Rename failed: @_renameError</p>
+        }
         @if (_tree is null)
         {
             <p>Loading…</p>
@@ -162,6 +166,7 @@
     private IDisposable? _navigationGuard;
 
     private string _newGroupName = "";
+    private string? _renameError;
     private Guid? _newGroupParentId;
     private bool _canUndo;
     private bool _canRedo;
@@ -474,7 +479,17 @@
 
     private async Task OnRenameGroupAsync(GroupRename rename)
     {
-        await Commands.RenameGroupAsync(rename.GroupId, rename.Name);
+        _renameError = null;
+        try
+        {
+            await Commands.RenameGroupAsync(rename.GroupId, rename.Name);
+        }
+        catch (CommandRejectedException ex)
+        {
+            // The group can have gone since this screen loaded (an agent changed it, F13.10).
+            _renameError = string.Join(" ", ex.Errors);
+        }
+
         await LoadAsync();
     }
 

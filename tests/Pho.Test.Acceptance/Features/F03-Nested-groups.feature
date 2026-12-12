@@ -20,6 +20,17 @@ Feature: F3 — Organize stubs into nested groups
       Then the stub tree shows "Billing"
       And the stub tree does not show "Payments"
 
+    Scenario: Renaming a group that was removed in the meantime is refused
+      Given these groups:
+        | name     |
+        | Payments |
+      And I am on the stubs screen
+      When the group "Payments" is deleted by someone else
+      And I rename the group "Payments" to "Billing"
+      Then the rename is refused
+      And the stub tree does not show "Payments"
+      And the stub tree does not show "Billing"
+
     Scenario: A group name is stored without surrounding spaces and a blank name changes nothing
       Given these groups:
         | name     |

@@ -86,6 +86,14 @@ public sealed class TreeSteps(Screens ui, Configuration config)
         await ui.Stubs.Find("button.rename-save").ClickAsync(new MouseEventArgs());
     }
 
+    [When("""^the group "([^"]*)" is deleted by someone else$""")]
+    public async Task DeletedElsewhere(string group)
+        => await config.Delete(group);
+
+    [Then("the rename is refused")]
+    public void RenameRefused() => ui.Stubs.FindAll(".rename-error").Should().ContainSingle()
+        .Which.TextContent.Should().Contain("does not exist");
+
     [Then("""^the stub tree shows "([^"]*)"$""")]
     public void TreeShows(string label) => ui.VisibleLabels.Should().Contain(label);
 

@@ -47,6 +47,10 @@ public sealed class Configuration(PhoApp app)
 
     public async Task<Group?> GroupOrNull(string name) => (await Groups.ListAsync()).SingleOrDefault(g => g.Name == name);
 
+    /// <summary>Deletes a group through the shared commands, as another client (an agent) would.</summary>
+    public async Task Delete(string groupName)
+        => await app.Get<ConfigurationCommands>().DeleteAsync(new[] { (await Group(groupName)).Id });
+
     /// <summary>Changes a stored stub and records the change, as saving it in the editor would.</summary>
     public async Task Change(string name, Func<Stub, Stub> change)
     {
