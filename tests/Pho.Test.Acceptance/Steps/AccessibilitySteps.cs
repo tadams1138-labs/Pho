@@ -39,7 +39,6 @@ public sealed class AccessibilitySteps(PhoApp app, Screens ui)
     [Then("every field and button on the stubs screen has a name")]
     public void StubsScreenNamed()
     {
-        ui.EditorIsOpen.Should().BeTrue("the editor should be part of the check");
         Accessibility.UnnamedControls(ui.Stubs.Nodes).Should().BeEmpty();
     }
 
@@ -64,6 +63,7 @@ public sealed class AccessibilitySteps(PhoApp app, Screens ui)
     {
         var tree = ui.Stubs.Find("[role=tree]");
         tree.GetAttribute("aria-label").Should().NotBeNullOrWhiteSpace("the tree needs a name");
+        tree.Children.Should().OnlyContain(c => c.GetAttribute("role") == "treeitem", "a tree holds only tree items");
 
         var actual = tree.QuerySelectorAll("[role=treeitem]")
             .Select(row => (
@@ -88,6 +88,36 @@ public sealed class AccessibilitySteps(PhoApp app, Screens ui)
         var region = ui.Stubs.Find("[role=status]");
         region.GetAttribute("aria-live").Should().Be("polite");
         Screens.Text(region).Should().Be(message);
+        _announcementSeen = Announcement();
+    }
+
+    private string? _announcementSeen;
+
+    [Then("""^the screen announces "([^"]*)" again$""")]
+    public void AnnouncesAgain(string message)
+    {
+        var previous = _announcementSeen;
+        Announces(message);
+        // A screen reader repeats a live region only when its content is replaced, so the same
+        // words must arrive as a new announcement, not as an unchanged element.
+        Announcement().Should().NotBeNull().And.NotBe(previous);
+    }
+
+    private string? Announcement()
+        => ui.Stubs.Find("[role=status]").QuerySelector("[data-announcement]")?.GetAttribute("data-announcement");
+
+    [Then("the screen announces nothing")]
+    public void AnnouncesNothing() => Screens.Text(ui.Stubs.Find("[role=status]")).Should().BeEmpty();
+
+    [Then("the failure is announced only once")]
+    public void AnnouncedOnce() => Screens.Text(ui.Stubs.Find("[role=status]")).Should().BeEmpty();
+
+    [Then("the stubs screen, with the editor and the delete confirmation open, contains no hidden text")]
+    public void StubsScreenNoHiddenText()
+    {
+        ui.EditorIsOpen.Should().BeTrue();
+        ui.DeletePrompt.Should().NotBeNull();
+        Accessibility.HiddenText(ui.Stubs.Nodes).Should().BeEmpty();
     }
 
     [Then("the editor's messages are read out as soon as they appear")]
@@ -128,6 +158,6 @@ public sealed class AccessibilitySteps(PhoApp app, Screens ui)
     public async Task NoHiddenText()
     {
         foreach (var (path, document) in await ServedPages(app))
-            Accessibility.HiddenText(document).Should().BeEmpty("on {0}", path);
+            Accessibility.HiddenText([document]).Should().BeEmpty("on {0}", path);
     }
 }

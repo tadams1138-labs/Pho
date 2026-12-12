@@ -287,12 +287,48 @@ Feature: F3 — Organize stubs into nested groups
         | Refund   | 1     |
         | History  | 0     |
       And no change has been recorded
-      And the screen announces "Nothing was moved."
+      And the screen announces "Nothing was moved: a group cannot go inside itself or a group within it."
+
+    Scenario: A move that changes nothing says so
+      When I select "Refund"
+      And I move the selection into "Payments"
+      Then the screen announces "Nothing was moved."
 
     Scenario: Moving is offered only with a selection
       Then the move action is not offered
       When I select "Refund"
       Then the move action is offered
+
+    Scenario: The stub open in the editor stays where it was moved when it is saved
+      When I select "Refund"
+      And I move the selection into "Orders"
+      And I set the path to "/refunds"
+      And I save the stub
+      Then "Refund" is shown inside "Orders"
+
+    Scenario: The stub open in the editor stays where it was dragged when it is saved
+      When I select "Refund"
+      And I drag "Refund" onto "Orders"
+      And I set the path to "/refunds"
+      And I save the stub
+      Then "Refund" is shown inside "Orders"
+
+    Scenario: A destination deleted meanwhile by someone else is refused, not acted on
+      When I select "Refund"
+      And I choose "Orders" as where to move the selection
+      And an agent deletes the group "Orders"
+      And I move the selection to the chosen destination
+      Then the screen says the move was refused
+      And "Refund" is shown inside "Payments"
+      And the destination for moving is the top level
+
+    Scenario: A chosen group that no longer exists is no longer offered as a destination
+      When I choose "Orders" as where to move the selection
+      And I select "Orders"
+      And I delete the selection
+      And I confirm the deletion
+      Then the destination for moving is the top level
+      And a new group would be added at the top level
 
   Rule: Selecting many rows and deleting them together
 

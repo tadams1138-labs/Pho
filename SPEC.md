@@ -468,7 +468,13 @@ For each request:
   selected**. The whole selection moves under exactly the rules of F3.5 (illegal or no-op moves
   are skipped, a moving group carries its contents, all of it is one undoable change, the target
   group is expanded). If nothing can move, nothing is recorded and Pho says that nothing was
-  moved. The action is offered only while something is selected.
+  moved — and why, when the destination is one of the moving groups or inside one. A destination
+  group that no longer exists (deleted by anyone, undone or imported away) is no longer offered:
+  the choice returns to the top level, and a move to it made before the screen noticed is refused
+  with a message and changes nothing. The same holds for the "in" choice of a new group. Moving
+  the stub open in the editor, by either means, keeps the editor's unsaved edits, and saving
+  them leaves the stub where it was moved. The action is offered only while something is
+  selected.
 
 ### F4 — Match requests and serve responses
 
@@ -712,15 +718,17 @@ the page as structure and text, so the same qualities serve both.
   availability of undo and redo are all stated in words. Because actions take effect without a
   page reload (L-1), the stubs screen keeps a status message describing the outcome of the latest
   action — saved, not saved with how many problems to fix, duplicated, deleted, moved or that
-  nothing was moved, enabled or disabled, group added, undone or redone, imported or import
-  failed, reverted — and assistive technology announces it when it changes. Validation messages
-  and import errors are read out as soon as they appear; format and validate verdicts (F8) are
-  announced; the received-requests count is announced when it changes.
+  nothing was moved (with the reason when there is one) or the move was refused, enabled or
+  disabled, group added, undone or redone, imported, reverted — and assistive technology announces it when it changes, including when the
+  same outcome happens twice in a row. Opening another stub clears the previous outcome.
+  Validation messages and import errors are read out as soon as they appear (a failed import is
+  announced once, by its error); format and validate verdicts (F8) are announced; the
+  received-requests count is announced when it changes.
 - **F14.4 Nothing needs dragging.** Every action available by drag-and-drop has an equivalent
   that needs no dragging (F3.10).
 - **F14.5 Each view says where it is.** Each screen has its own page title and main heading
-  naming the view; while a stub is open, the title names it ("Edit stub 'Get user' — Pho", or
-  "New stub — Pho"). The product name in the header is branding, not the page's heading.
+  naming the view; while a stub is open, the title names it by its saved name ("Edit stub 'Get
+  user' — Pho", unchanged while the name is being edited), or "New stub — Pho". The product name in the header is branding, not the page's heading.
 - **F14.6 Nothing hidden.** No page carries text addressed to AI agents, or to anyone, that the
   person using the page cannot see — no hidden or off-screen text, no comments and no metadata
   with instructions. Guidance for agents is the visible help (F15), which a person can read too.

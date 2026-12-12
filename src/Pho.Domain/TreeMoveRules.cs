@@ -24,6 +24,14 @@ public static class TreeMoveRules
         return !Subtree(groups, groupId).Contains(parent);
     }
 
+    /// <summary>
+    /// Whether <paramref name="targetGroupId"/> is one of the moving groups or nested inside one —
+    /// the reason a move changes nothing when it does (F3.5), so it can be stated.
+    /// </summary>
+    public static bool IntoOwnSubtree(IReadOnlyList<Group> groups, IEnumerable<Guid> movingIds, Guid? targetGroupId)
+        => targetGroupId is Guid target
+           && movingIds.Any(id => groups.Any(g => g.Id == id) && Subtree(groups, id).Contains(target));
+
     /// <summary>A stub may move to any group (or to the root) other than the one holding it.</summary>
     public static bool CanMoveStub(Stub stub, Guid? newGroupId) => stub.GroupId != newGroupId;
 

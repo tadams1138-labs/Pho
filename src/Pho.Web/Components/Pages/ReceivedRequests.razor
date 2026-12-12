@@ -22,17 +22,15 @@
     <button @onclick="ClearAsync">Clear log</button>
 </div>
 
+@* One live region, always present, whose text changes: announced on every filter, page or clear. *@
+<p role="status" aria-live="polite">@Summary</p>
+
 @if (_result is null)
 {
     <p>Loading…</p>
 }
-else if (_result.TotalCount == 0)
+else if (_result.TotalCount > 0)
 {
-    <p role="status">No received requests.</p>
-}
-else
-{
-    <p role="status">@_result.TotalCount total — page @_result.Page of @TotalPages</p>
     <table>
         <thead>
             <tr><th>Received (UTC)</th><th>Method</th><th>Path</th><th>Outcome</th><th>Status</th><th></th></tr>
@@ -94,6 +92,11 @@ else
     private int _page = 1;
     private Guid? _expanded;
     private IReadOnlyList<Stub> _stubs = Array.Empty<Stub>();
+
+    private string Summary
+        => _result is null ? ""
+            : _result.TotalCount == 0 ? "No received requests."
+            : $"{_result.TotalCount} total — page {_result.Page} of {TotalPages}";
 
     private int TotalPages => _result is null || _result.TotalCount == 0
         ? 1

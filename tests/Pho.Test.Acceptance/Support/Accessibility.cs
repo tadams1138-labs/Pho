@@ -29,6 +29,10 @@ public static partial class Accessibility
                 problems.Add($"{control.LocalName} without a name: {Describe(control)}");
         }
 
+        // Labels and aria-labelledby point at ids, so an id used twice can name the wrong control.
+        foreach (var duplicate in all.Where(e => !string.IsNullOrEmpty(e.Id)).GroupBy(e => e.Id).Where(g => g.Count() > 1))
+            problems.Add($"id used {duplicate.Count()} times: {duplicate.Key}");
+
         return problems;
     }
 
@@ -62,12 +66,20 @@ public static partial class Accessibility
                    .All(id => all.FirstOrDefault(e => e.Id == id) is { } label && HasWords(label.TextContent));
     }
 
-    /// <summary>Describes every piece of text in <paramref name="document"/> that a person looking at the page cannot see.</summary>
-    public static IReadOnlyList<string> HiddenText(IDocument document)
+    /// <summary>
+    /// Describes every piece of text in <paramref name="roots"/> (a whole document, or the nodes a
+    /// component rendered) that a person looking at the page cannot see. Limits: hiding is
+    /// recognised by the hidden attribute, aria-hidden, inline styles and the usual
+    /// screen-reader-only class names; a rule in the stylesheet that hides some other class is not.
+    /// </summary>
+    public static IReadOnlyList<string> HiddenText(IEnumerable<INode> roots)
     {
         var problems = new List<string>();
+        roots = roots.ToList();
+        var elements = roots.SelectMany(r => r is IElement e ? e.QuerySelectorAll("*").Prepend(e)
+                : r is IDocument d ? d.All : Enumerable.Empty<IElement>()).ToList();
 
-        foreach (var element in document.All)
+        foreach (var element in elements)
         {
             if (!HasWords(element.TextContent)) continue;
 
@@ -78,7 +90,7 @@ public static partial class Accessibility
             if (hidden) problems.Add($"hidden element: {Describe(element)}");
         }
 
-        foreach (var comment in Comments(document))
+        foreach (var comment in roots.SelectMany(r => r.NodeType == NodeType.Comment ? [r] : Comments(r)))
         {
             var text = comment.TextContent.Trim();
             // Blazor's own render markers carry no prose.
@@ -86,7 +98,7 @@ public static partial class Accessibility
             problems.Add($"comment: <!--{text}-->");
         }
 
-        foreach (var meta in document.QuerySelectorAll("meta"))
+        foreach (var meta in elements.Where(e => e.LocalName == "meta"))
         {
             if (meta.HasAttribute("charset") || meta.GetAttribute("name") == "viewport") continue;
             problems.Add($"metadata: {meta.OuterHtml}");

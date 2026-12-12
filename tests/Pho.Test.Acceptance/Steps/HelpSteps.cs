@@ -75,6 +75,9 @@ public sealed class HelpSteps(PhoApp app, MockSteps mock)
         _agentHelp.Should().StartWith("# ").And.NotContain("<html");
     }
 
+    [Then("agents are told not to keep a stale copy")]
+    public void NotCached() => _agentResponse!.Headers.CacheControl!.NoStore.Should().BeTrue();
+
     [Then("it has the same content as the help page")]
     public async Task SameAsPage()
     {

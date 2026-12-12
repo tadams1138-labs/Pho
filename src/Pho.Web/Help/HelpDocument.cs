@@ -21,13 +21,17 @@ public static class HelpDocument
         return reader.ReadToEnd();
     });
 
-    private static readonly MarkdownPipeline Pipeline = new MarkdownPipelineBuilder().Build();
+    // Raw HTML in the text is escaped, never passed through: the help must stay visible prose (F14.6).
+    private static readonly MarkdownPipeline Pipeline = new MarkdownPipelineBuilder().DisableHtml().Build();
 
     /// <summary>The help as Markdown, for an admin interface whose base address is <paramref name="baseUrl"/> (slash-terminated).</summary>
     public static string Markdown(string baseUrl) => Source.Value.Replace(BaseUrlToken, baseUrl);
 
     /// <summary>The same help rendered to HTML. Its links are relative, so they resolve against the page's base href.</summary>
-    public static string Html(string baseUrl) => Markdig.Markdown.ToHtml(Markdown(baseUrl), Pipeline);
+    public static string Html(string baseUrl) => ToHtml(Markdown(baseUrl));
+
+    /// <summary>Renders Markdown as the help page does.</summary>
+    public static string ToHtml(string markdown) => Markdig.Markdown.ToHtml(markdown, Pipeline);
 
     /// <summary>The absolute, slash-terminated base address of the admin interface for <paramref name="request"/>, sub-path included.</summary>
     public static string BaseUrl(HttpRequest request) => $"{request.Scheme}://{request.Host}{request.PathBase}/";

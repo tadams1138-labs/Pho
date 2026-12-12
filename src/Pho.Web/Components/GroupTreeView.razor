@@ -92,15 +92,16 @@
             }
         </div>
     }
+</div>
 
-    <div class="tree-root-drop @(_dragging is not null && _dropTargetId is null ? "drop-target" : "")"
+@* Outside the tree element: a tree may only contain tree items (SPEC.md F14.2). *@
+<div class="tree-root-drop @(_dragging is not null && _dropTargetId is null ? "drop-target" : "")"
          @ondragover:preventDefault="true"
          @ondragenter="() => OnDragEnter(null)"
          @ondrop:stopPropagation="true"
          @ondrop="() => OnDropAsync(null)">
         Drop here to move to the top level
     </div>
-</div>
 
 @code {
     [Parameter] public required IReadOnlyList<TreeRow> Rows { get; set; }

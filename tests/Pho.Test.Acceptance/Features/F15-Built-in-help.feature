@@ -26,6 +26,7 @@ Feature: F15 — Built-in help
     Given Pho is running
     When an agent reads the help published for agents
     Then the help for agents is plain Markdown text
+    And agents are told not to keep a stale copy
     And it has the same content as the help page
 
   Scenario: The help names the agent interface relative to where Pho is served

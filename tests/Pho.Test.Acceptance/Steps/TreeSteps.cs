@@ -75,6 +75,28 @@ public sealed class TreeSteps(Screens ui, Configuration config)
         await ui.Click("Move selected");
     }
 
+    [When("""^I choose "([^"]*)" as where to move the selection$""")]
+    public async Task ChooseMoveTarget(string group)
+        => await ui.Choose(MoveTargetPicker(), (await config.Group(group)).Id.ToString());
+
+    [When("I move the selection to the chosen destination")]
+    public Task MoveToChosen() => ui.Click("Move selected");
+
+    [Then("the screen says the move was refused")]
+    public void MoveRefused() => Screens.Text(ui.Stubs.Find("[role=status]")).Should().StartWith("Not moved:");
+
+    [Then("the destination for moving is the top level")]
+    public void MoveTargetIsTop() => SelectedOption(MoveTargetPicker()).Should().Be("");
+
+    [Then("a new group would be added at the top level")]
+    public void NewGroupAtTop() => SelectedOption(ParentPicker()).Should().Be("");
+
+    private static string SelectedOption(AngleSharp.Dom.IElement select) => select.GetAttribute("value") ?? "";
+
+    [When("""^I start renaming the group "([^"]*)"$""")]
+    public Task StartRename(string group)
+        => ui.Row(group).QuerySelector($"button[aria-label='Rename {group}']")!.ClickAsync(new MouseEventArgs());
+
     [Then("^the move action is (offered|not offered)$")]
     public void MoveOffered(string offered) => Screens.IsOffered(ui.Button("Move selected")).Should().Be(offered == "offered");
 

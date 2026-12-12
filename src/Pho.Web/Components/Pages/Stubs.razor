@@ -15,7 +15,13 @@
 @* The outcome of the latest action, as text, announced by screen readers and readable by browser
    agents — Blazor updates the page without a reload, so nothing else signals that an action
    finished (SPEC.md F14.3). Always rendered, so assistive technology is watching it before it changes. *@
-<p class="status" role="status" aria-live="polite" data-testid="status">@_status</p>
+<p class="status" role="status" aria-live="polite" data-testid="status">
+    @if (_status.Length > 0)
+    {
+        @* Keyed by a counter: the same words twice still replace the node, so they are announced twice. *@
+        <span @key="_statusSeq" data-announcement="@_statusSeq">@_status</span>
+    }
+</p>
 
 @* Backup actions sit at the top of the page, clear of the authoring controls and the tree. *@
 <div class="toolbar backup-toolbar">
@@ -32,7 +38,7 @@
     </label>
     @if (_importError is not null)
     {
-        <span class="err" role="alert">Import failed: @_importError</span>
+        <span class="err" role="alert" @key="_statusSeq">Import failed: @_importError</span>
     }
 </div>
 
@@ -194,6 +200,13 @@
 
     // What the latest action did, shown in the status region (SPEC.md F14.3).
     private string _status = "";
+    private int _statusSeq;
+
+    private void Announce(string message)
+    {
+        _status = message;
+        _statusSeq++;
+    }
     private bool _canUndo;
     private bool _canRedo;
     private ImportMode _importMode = ImportMode.ReplaceAll;
@@ -203,7 +216,17 @@
     private string Title
         => _draft is null ? "Stubs — Pho"
             : _draft.Id is null ? "New stub — Pho"
-            : $"Edit stub '{(_draft.Name.Length > 0 ? _draft.Name : _draft.DefaultName)}' — Pho";
+            : $"Edit stub '{SavedName}' — Pho";
+
+    // The saved name, not the one being typed: the title changes when the stub is saved, not per keystroke.
+    private string SavedName
+    {
+        get
+        {
+            var saved = _baseline ?? _draft!;
+            return saved.Name.Length > 0 ? saved.Name : saved.DefaultName;
+        }
+    }
 
     private bool IsDirty => _draft is not null && _baseline is not null && !_draft.ValueEquals(_baseline);
 
@@ -237,6 +260,11 @@
         }
 
         _rows = TreeFlattener.Flatten(_tree, _collapsed);
+
+        // A chosen group that no longer exists (deleted, undone, imported away, or removed by an
+        // agent) falls back to the top level rather than being sent to a command that refuses it.
+        if (_moveTargetId is Guid moveTarget && _groups.All(g => g.Id != moveTarget)) _moveTargetId = null;
+        if (_newGroupParentId is Guid newParent && _groups.All(g => g.Id != newParent)) _newGroupParentId = null;
 
         _selection = _selection.Retain(_rows.Select(r => r.Id));
         if (_activeId is Guid active && _rows.All(r => r.Id != active)) _activeId = null;
@@ -285,10 +313,14 @@
 
     private Task CommitActivationAsync(RowActivation activation)
     {
+        var previouslyOpen = _draft?.Id;
         _selection = Apply(activation);
         _activeId = activation.Row.Id;
         _newGroupParentId = activation.Row.DropTargetGroupId;
         SyncEditorToSelection();
+
+        // An outcome about the previous stub would be misread as being about the one just opened.
+        if (_draft is not null && _draft.Id != previouslyOpen) _status = "";
 
         return Task.CompletedTask;
     }
@@ -420,7 +452,7 @@
     {
         if (_baseline is not null) _draft = _baseline.Clone();
         _errors = Array.Empty<string>();
-        _status = "Reverted to the saved version.";
+        Announce("Reverted to the saved version.");
     }
 
     private Task CloseEditorAsync() => GuardAsync(() =>
@@ -449,11 +481,11 @@
         catch (CommandRejectedException ex)
         {
             _errors = ex.Errors;
-            _status = $"Not saved: {Plural(ex.Errors.Count, "problem")} to fix.";
+            Announce($"Not saved: {Plural(ex.Errors.Count, "problem")} to fix.");
             return false;
         }
 
-        _status = $"Saved '{saved.Name}'.";
+        Announce($"Saved '{saved.Name}'.");
 
         _draft = StubDraft.From(saved);
         _baseline = _draft.Clone();
@@ -470,7 +502,7 @@
         if (_draft?.Id is not Guid id) return;
 
         var copy = await Commands.DuplicateStubAsync(id);
-        _status = $"Duplicated as '{copy.Name}'.";
+        Announce($"Duplicated as '{copy.Name}'.");
         _selection = TreeSelection.Empty.SelectOnly(copy.Id);
         _activeId = copy.Id;
         await LoadAsync();
@@ -491,7 +523,7 @@
 
         // One revision for the whole batch, so undo puts them all back together.
         var changed = await Commands.SetEnabledAsync(targets.Select(t => t.Id).ToList(), enabled);
-        _status = $"{(enabled ? "Enabled" : "Disabled")} {Plural(changed, "stub")}.";
+        Announce($"{(enabled ? "Enabled" : "Disabled")} {Plural(changed, "stub")}.");
         await LoadAsync();
 
         // Keep an open, unedited editor in step with the change.
@@ -506,8 +538,19 @@
 
         var parentId = _newGroupParentId;
 
-        var added = await Commands.AddGroupAsync(_newGroupName, parentId);
-        _status = $"Added group '{added.Name}'.";
+        Group added;
+        try
+        {
+            added = await Commands.AddGroupAsync(_newGroupName, parentId);
+        }
+        catch (CommandRejectedException ex)
+        {
+            Announce($"Group not added: {string.Join(" ", ex.Errors)}");
+            await LoadAsync();
+            return;
+        }
+
+        Announce($"Added group '{added.Name}'.");
 
         // Make sure the new group is visible rather than hidden inside a collapsed parent.
         if (parentId is Guid parent) _collapsed.Remove(parent);
@@ -545,7 +588,7 @@
         _deletePlan = null;
 
         var deleted = await Commands.DeleteAsync(_selection.Ids);
-        _status = $"Deleted {deleted.Describe()}.";
+        Announce($"Deleted {deleted.Describe()}.");
         _selection = TreeSelection.Empty;
         _activeId = null;
         _draft = null;
@@ -568,17 +611,38 @@
 
     private async Task MoveAsync(IReadOnlyCollection<Guid> moving, Guid? targetGroupId)
     {
-        var moved = await Commands.MoveAsync(moving, targetGroupId);
-        if (moved == 0)
+        int moved;
+        try
         {
-            _status = "Nothing was moved.";
+            moved = await Commands.MoveAsync(moving, targetGroupId);
+        }
+        catch (CommandRejectedException ex)
+        {
+            // Something moved or vanished since this page last loaded (e.g. an agent deleted the group).
+            Announce($"Not moved: {string.Join(" ", ex.Errors)}");
+            await LoadAsync();
             return;
         }
 
-        _status = $"Moved {Plural(moved, "row")}.";
+        if (moved == 0)
+        {
+            Announce(TreeMoveRules.IntoOwnSubtree(_groups, moving, targetGroupId)
+                ? "Nothing was moved: a group cannot go inside itself or a group within it."
+                : "Nothing was moved.");
+            return;
+        }
+
+        Announce($"Moved {Plural(moved, "row")}.");
         if (targetGroupId is Guid group) _collapsed.Remove(group);
 
         await LoadAsync();
+
+        // The open stub may have moved: keep its draft's group in step, or saving would move it back.
+        if (_draft is { Id: Guid openId } && _stubs.FirstOrDefault(s => s.Id == openId) is { } open)
+        {
+            _draft.GroupId = open.GroupId;
+            if (_baseline is not null) _baseline.GroupId = open.GroupId;
+        }
     }
 
     private static string Plural(int count, string noun) => $"{count} {noun}{(count == 1 ? "" : "s")}";
@@ -587,14 +651,14 @@
 
     private Task UndoAsync() => GuardAsync(async () =>
     {
-        _status = await Commands.UndoAsync() ? "Undone." : "Nothing to undo.";
+        Announce(await Commands.UndoAsync() ? "Undone." : "Nothing to undo.");
         await LoadAsync();
         SyncEditorToSelection();
     });
 
     private Task RedoAsync() => GuardAsync(async () =>
     {
-        _status = await Commands.RedoAsync() ? "Redone." : "Nothing to redo.";
+        Announce(await Commands.RedoAsync() ? "Redone." : "Nothing to redo.");
         await LoadAsync();
         SyncEditorToSelection();
     });
@@ -608,7 +672,7 @@
             await Commands.ImportAsync(json, _importMode);
 
             _importError = null;
-            _status = "Imported the configuration.";
+            Announce("Imported the configuration.");
             _selection = TreeSelection.Empty;
             _activeId = null;
             _draft = null;
@@ -622,7 +686,9 @@
         catch (Exception ex)
         {
             _importError = ex.Message;
-            _status = "Import failed.";
+            // The import error itself is an alert; announcing it in the status as well would say it twice.
+            _status = "";
+            _statusSeq++;
         }
     });
 

@@ -20,7 +20,16 @@ Feature: F14 — Operable by assistive technology and browser agents
       And I am on the stubs screen
       And the whole tree is expanded
       When I select "Refund"
-      Then every field and button on the stubs screen has a name
+      Then the editor shows the stub "Refund"
+      And every field and button on the stubs screen has a name
+
+  Scenario: The group rename form has named fields and buttons
+    Given these groups:
+      | name   |
+      | Orders |
+    And I am on the stubs screen
+    When I start renaming the group "Orders"
+    Then every field and button on the stubs screen has a name
 
     Scenario: Every field and button on the received-requests view has a name
       Given a client has called GET /orders
@@ -75,6 +84,7 @@ Feature: F14 — Operable by assistive technology and browser agents
       Given these stubs:
         | name  | path   |
         | Ping  | /ping  |
+        | Pong  | /pong  |
       And I am on the stubs screen
 
     Scenario: Saving is announced
@@ -90,6 +100,24 @@ Feature: F14 — Operable by assistive technology and browser agents
       Then the screen announces "Not saved: 1 problem to fix."
       And the editor's messages are read out as soon as they appear
 
+    Scenario: The same outcome twice is announced twice
+      When I select "Ping"
+      And I set the path to "/one"
+      And I save the stub
+      And I set the path to "/two"
+      And I save the stub
+      And I undo
+      Then the screen announces "Undone."
+      When I undo
+      Then the screen announces "Undone." again
+
+    Scenario: Opening another stub clears the previous outcome
+      When I select "Ping"
+      And I set the path to "/ping2"
+      And I save the stub
+      And I select "Pong"
+      Then the screen announces nothing
+
     Scenario: Undo and redo are announced
       When I select "Ping"
       And I set the path to "/pong"
@@ -102,6 +130,7 @@ Feature: F14 — Operable by assistive technology and browser agents
     Scenario: A failed import is announced
       When I import a file that is not JSON, choosing replace-all
       Then the import error is read out as soon as it appears
+      And the failure is announced only once
 
   Rule: Each view says where you are
 
@@ -124,8 +153,26 @@ Feature: F14 — Operable by assistive technology and browser agents
       When I select "Get user"
       Then the page title is "Edit stub 'Get user' — Pho"
 
+    Scenario: The page title keeps the saved name while the name is being edited
+      Given these stubs:
+        | name     | path      |
+        | Get user | /users/1  |
+      And I am on the stubs screen
+      When I select "Get user"
+      And I set the name to "Fetch user"
+      Then the page title is "Edit stub 'Get user' — Pho"
+
   Rule: Nothing is hidden from the person
 
     Scenario: No served page carries text the person cannot see
       Given Pho is running
       Then no served page contains hidden text, hidden comments or instructions in its metadata
+
+    Scenario: The stubs screen in use carries no text the person cannot see
+      Given these stubs:
+        | name | path  |
+        | Ping | /ping |
+      And I am on the stubs screen
+      When I select "Ping"
+      And I delete the selection
+      Then the stubs screen, with the editor and the delete confirmation open, contains no hidden text

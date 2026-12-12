@@ -77,4 +77,19 @@ public class TreeMoveRulesTests
 
         stubs.Should().Equal(loose.Id);
     }
+
+    [Fact]
+    public void A_move_into_a_moving_group_or_one_of_its_descendants_is_into_its_own_subtree()
+    {
+        var outer = new Group { Name = "outer" };
+        var inner = new Group { Name = "inner", ParentGroupId = outer.Id };
+        var other = new Group { Name = "other" };
+        var groups = new[] { outer, inner, other };
+
+        TreeMoveRules.IntoOwnSubtree(groups, new[] { outer.Id }, outer.Id).Should().BeTrue();
+        TreeMoveRules.IntoOwnSubtree(groups, new[] { outer.Id }, inner.Id).Should().BeTrue();
+        TreeMoveRules.IntoOwnSubtree(groups, new[] { outer.Id }, other.Id).Should().BeFalse();
+        TreeMoveRules.IntoOwnSubtree(groups, new[] { outer.Id }, null).Should().BeFalse();
+        TreeMoveRules.IntoOwnSubtree(groups, new[] { Guid.NewGuid() }, outer.Id).Should().BeFalse();
+    }
 }

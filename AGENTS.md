@@ -215,12 +215,14 @@ list = `ConfigHistory`/`ConfigRevisionInfo`; history retention = `ConfigHistoryR
   `Pho.Web.Help.help.md`. `HelpDocument.Markdown(baseUrl)` returns it with the token
   `{{BASE_URL}}` replaced by the absolute, slash-terminated admin base URL (scheme + host +
   PathBase + `/`), so the text can state the agent interface both relative (`mcp`) and absolute.
-  `HelpDocument.Html(baseUrl)` renders the same text with Markdig (default pipeline).
+  `HelpDocument.Html(baseUrl)` renders the same text with Markdig (`ToHtml`; pipeline with
+  `DisableHtml()`, so raw HTML in the text is escaped, never passed through).
 - `/help` (`Help.razor`) is a static SSR page (no render mode): `<article class="help">` with the
   rendered HTML, base URL from `NavigationManager.BaseUri` (which reflects PathBase and forwarded
   host/proto).
 - `/llms.txt` is a `MapGet` next to `/export`, after the PathBase middleware (admin port only,
-  honours `Pho:PathBase` and `X-Forwarded-Prefix`), `text/markdown; charset=utf-8`, base URL from
+  honours `Pho:PathBase` and `X-Forwarded-Prefix`), `text/markdown; charset=utf-8`,
+  `Cache-Control: no-store` (the text names the request's own address), base URL from
   `HelpDocument.BaseUrl(request)`.
 - Links inside `help.md` are relative (`./`, `received`, `llms.txt`), so they resolve against
   `<base href>` on the page and against the `llms.txt` URL (the same directory) for agents.
@@ -236,30 +238,47 @@ list = `ConfigHistory`/`ConfigRevisionInfo`; history retention = `ConfigHistoryR
   `FocusOnNavigate` focuses) and `<PageTitle>` "<View> — Pho"; `App.razor` has no fixed `<title>`
   (HeadOutlet renders it). Stubs title: "Stubs — Pho", "New stub — Pho" or "Edit stub '<name>' —
   Pho" (name or default name). Not found: "Not found — Pho".
-- Tree (`GroupTreeView`): `role="tree"`, `aria-label="Stubs and groups"`,
+- Tree (`GroupTreeView`): the top-level drop area sits after (outside) the tree element, because
+  a tree may only contain tree items. `role="tree"`, `aria-label="Stubs and groups"`,
   `aria-multiselectable`, `aria-activedescendant` = the active row's element id
   (`tree-row-<guid>`); rows are a flat list of `role="treeitem"` with `aria-level` (depth + 1),
   `aria-selected`, and `aria-expanded` only on groups with contents.
-- Live regions: Stubs `<p class="status" role="status" aria-live="polite">` (always rendered);
+- Live regions: Stubs `<p class="status" role="status" aria-live="polite">` (always rendered),
+  set through `Announce(message)`, which bumps `_statusSeq`; the text sits in a
+  `<span @key="_statusSeq" data-announcement=...>` so the same words twice replace the node and
+  are announced again. Opening a different stub clears `_status`. A failed import clears the
+  status (its `role="alert"` error, also keyed by `_statusSeq`, is the only announcement);
   editor errors `<ul class="errors" role="alert">`; import error `role="alert"`; `BodyEditor`
-  verdict inside an always-present `role="status"` span; received-requests count/empty message
-  `role="status"`; details toggle `aria-expanded`.
+  verdict inside an always-present `role="status"` span; received-requests: one always-present
+  `<p role="status" aria-live="polite">` whose text (`Summary`) is the count/page or "No received
+  requests."; details toggle `aria-expanded`.
 - Status texts (exact, asserted by scenarios where quoted): "Saved '<name>'.", "Not saved: <n>
   problem(s) to fix.", "Duplicated as '<name>'.", "Deleted <plan>.", "Moved <n> row(s).",
-  "Nothing was moved.", "Enabled/Disabled <n> stub(s).", "Added group '<name>'.", "Undone.",
+  "Nothing was moved." / "Nothing was moved: a group cannot go inside itself or a group within
+  it." (`TreeMoveRules.IntoOwnSubtree`), "Not moved: <errors>" (a `CommandRejectedException`
+  from `MoveAsync`, e.g. the destination was deleted by an agent; the page then reloads), "Group
+  not added: <errors>", "Enabled/Disabled <n> stub(s).", "Added group '<name>'.", "Undone.",
   "Redone.", "Imported the configuration.", "Import failed.", "Reverted to the saved version.".
 - `data-testid` on key controls: `status`, `export`, `import-mode`, `import-file`, `new-stub`,
   `add-group`, `delete-selected`, `move-target`, `move-selected`, `undo`, `redo`, `save`,
-  `revert`, `duplicate`, `close`; the tree has `id="stub-tree"`.
+  `revert`, `duplicate`, `close`, and on group rows `rename-group`, `rename-input`, `rename-save`,
+  `rename-cancel`; the tree has `id="stub-tree"`.
+- Stale state after reloads: `LoadAsync` resets `_moveTargetId` / `_newGroupParentId` to the top
+  level when their group no longer exists. After a successful move (button or drop) the open
+  draft's and baseline's `GroupId` are refreshed from the reloaded stubs, so a later save does not
+  move the stub back. The edit title uses the baseline's (saved) name.
 - Accessible names: rule rows `aria-label` "<Noun> name/rule/value", "Ignore case"; response
   header rows "Response header name/value"; body boxes `BodyEditor Label` ("Request body value",
   "Response body"); "New group name"; received filters "Method filter", "Path filter"; the
   import picker is wrapped in `<label>Import file</label>`.
 - Checks (`Support/Accessibility.cs`): `UnnamedControls` (fields need a wrapping label with its
   own words, `label[for]`, `aria-label` or `aria-labelledby`; buttons/links need words or
-  `aria-label`); `HiddenText` (elements with words that are `hidden`, `aria-hidden="true"`,
-  styled invisible or `sr-only`/`visually-hidden`; HTML comments other than Blazor's markers;
-  `<meta>` other than charset/viewport). bUnit renders pages without the layout, so served pages
+  `aria-label`; also flags ids used more than once, since labels point at ids); `HiddenText`
+  (elements with words that are `hidden`, `aria-hidden="true"`, styled invisible inline or
+  `sr-only`/`visually-hidden`/`hidden`; HTML comments other than Blazor's markers; `<meta>` other
+  than charset/viewport), run over every served page and over the interactive stubs screen with
+  the editor and delete confirmation open. Limit: it does not evaluate the stylesheet, so a CSS
+  rule hiding some other class would go unnoticed; never hide worded content with CSS. bUnit renders pages without the layout, so served pages
   are also checked over HTTP; page titles of interactive state are read by rendering `HeadOutlet`
   in the same bUnit context.
 
