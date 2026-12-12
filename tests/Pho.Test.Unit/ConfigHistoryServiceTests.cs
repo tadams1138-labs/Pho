@@ -48,8 +48,18 @@ public class ConfigHistoryServiceTests
         public Task DeleteRevisionsBeforeAsync(int sequence)
         {
             foreach (var key in _revisions.Keys.Where(k => k < sequence).ToList())
+            {
                 _revisions.Remove(key);
+                _createdAt.Remove(key);
+            }
             return Task.CompletedTask;
+        }
+
+        /// <summary>Loses one stored revision, as if its row had gone missing.</summary>
+        public void Lose(int sequence)
+        {
+            _revisions.Remove(sequence);
+            _createdAt.Remove(sequence);
         }
 
         public Task<IReadOnlyList<ConfigRevisionInfo>> ListRevisionsAsync()
@@ -256,5 +266,44 @@ public class ConfigHistoryServiceTests
         var list = await history.ListAsync();
 
         list.Revisions.Single().CreatedAt.Should().BeCloseTo(DateTimeOffset.UtcNow.AddDays(-10), TimeSpan.FromMinutes(1));
+    }
+
+    [Fact]
+    public async Task A_window_reaching_before_the_earliest_representable_time_does_not_break_history()
+    {
+        var (store, history, _) = WithRetention(days: 1_000_000);
+        await ChangeAsync(store, history, "A");
+
+        await history.UndoAsync();
+
+        store.Live.Should().BeEmpty();
+        (await history.ListAsync()).CanRedo.Should().BeTrue();
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(-1)]
+    public void A_retention_window_that_is_not_positive_is_refused(int days)
+    {
+        var act = () => new ConfigHistoryRetention { Value = TimeSpan.FromDays(days) };
+
+        act.Should().Throw<ArgumentOutOfRangeException>().WithMessage("*retention*");
+    }
+
+    [Fact]
+    public async Task Undo_does_nothing_when_the_revision_to_restore_is_missing()
+    {
+        var store = new FakeStore();
+        var history = new ConfigHistoryService(store);
+        await ChangeAsync(store, history, "A");
+        await ChangeAsync(store, history, "B");
+        await ChangeAsync(store, history, "C");
+        store.Lose(2);
+
+        var undone = await history.UndoAsync();
+
+        undone.Should().BeFalse();
+        store.Live.Should().BeEquivalentTo("A", "B", "C");
+        (await store.GetCurrentSequenceAsync()).Should().Be(3);
     }
 }

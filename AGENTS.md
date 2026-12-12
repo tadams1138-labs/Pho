@@ -174,6 +174,10 @@ list = `ConfigHistory`/`ConfigRevisionInfo`; history retention = `ConfigHistoryR
   never alters an existing schema). `RecordAsync` prunes physically (`DeleteRevisionsBeforeAsync(floor)`)
   after appending, so the current revision and its redo revisions are never removed. `CanUndo` is
   `current > floor`; `ListAsync` (UI and `get_history`) lists revisions from the floor on.
+  `ConfigHistoryRetention.Value` must be positive (a zero or negative setting fails start-up); a
+  window longer than the representable past clamps the cutoff to `DateTimeOffset.MinValue`.
+  `UndoAsync` returns false and changes nothing if the revision to restore is missing; only
+  sequence 0 means the empty baseline.
 - **Persistence.** EF Core + SQLite; schema created by `Database.EnsureCreated()` at start-up (not in
   `Testing`), no migrations. Stub `Request`/`Response` and received-request headers/matched ids are
   JSON columns via value converters. Matching runs in memory after loading all stubs per mock request

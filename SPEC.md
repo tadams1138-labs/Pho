@@ -283,8 +283,8 @@ Names and values are separate decisions and are answered differently.
   corresponds to. Before any change has ever been made, the position is an implicit empty
   baseline (no stubs, no groups).
 - **H-4** **Undo** restores the configuration of the revision before the current one and moves
-  the position back; undoing the very first change restores the empty baseline. **Redo** restores
-  the next revision and moves the position forward.
+  the position back; undoing the very first change restores the empty baseline (within
+  retention, H-8). **Redo** restores the next revision and moves the position forward.
 - **H-5** Because every change is just a revision, every change is undoable and redoable in the
   same way, with no special handling per kind of change. In particular, undoing a cascading
   group delete restores the entire removed subtree — groups and stubs with their full
@@ -293,7 +293,9 @@ Names and values are separate decisions and are answered differently.
   the current position; those changes can no longer be redone.
 - **H-7** Restoring a revision reproduces it exactly, including stub identities, so a
   restored stub is the same stub, not a copy.
-- **H-8** Revisions older than the configuration-history retention window (see 10) are removed automatically, and undo cannot reach past the oldest remaining revision.
+- **H-8** Revisions older than the configuration-history retention window (see 10) are removed
+  automatically, no later than the next configuration change; undo reaches back no further than
+  the configuration as it stood when the window began.
 - **H-9** There is no per-stub history and no way to revert one stub in isolation; only the
   whole-configuration undo and redo exist.
 - **H-10** History is separate from the received-request log: it records configuration, not
@@ -860,10 +862,11 @@ configuration at all:
 
 ### 11.2 Retention
 
-- **Y-5** The received-request log and the configuration history are bounded by their retention settings rather than growing without limit.
+- **Y-5** The received-request log and the configuration history are bounded by their retention
+  settings rather than growing without limit.
 - **Y-6** Pruning is automatic and age-based. Received requests past the window are removed no
-  later than the next time a request is recorded; revisions past the window are removed
-  automatically and undo depth is limited to what remains.
+  later than the next time a request is recorded; revisions past the window are removed no later
+  than the next configuration change, and undo depth is limited to what remains.
 
 ### 11.3 Concurrency and consistency
 

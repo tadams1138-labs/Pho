@@ -8,7 +8,17 @@ namespace Pho.Domain;
 /// <summary>Configured retention window for configuration history (default 1 year; SPEC.md H-8, section 10).</summary>
 public sealed class ConfigHistoryRetention
 {
-    public TimeSpan Value { get; init; } = TimeSpan.FromDays(365);
+    private readonly TimeSpan _value = TimeSpan.FromDays(365);
+
+    /// <summary>The window; must be positive.</summary>
+    public TimeSpan Value
+    {
+        get => _value;
+        init => _value = value > TimeSpan.Zero
+            ? value
+            : throw new ArgumentOutOfRangeException(nameof(Value), value,
+                "The configuration-history retention window must be positive (Pho:ConfigHistoryRetentionDays > 0).");
+    }
 }
 
 /// <summary>
@@ -68,16 +78,21 @@ public sealed class ConfigHistoryService
         return await _store.GetRevisionSnapshotAsync(current + 1) is not null;
     }
 
-    public async Task UndoAsync()
+    /// <summary>Steps back one revision; false (and nothing changed) when there is nothing to restore.</summary>
+    public async Task<bool> UndoAsync()
     {
         var current = await _store.GetCurrentSequenceAsync();
-        if (current <= await FloorAsync()) return;
+        if (current <= await FloorAsync()) return false;
 
         var target = current - 1;
         // Sequence 0 is the empty baseline: no stored snapshot, restore an empty configuration.
-        var snapshot = await _store.GetRevisionSnapshotAsync(target) ?? ConfigSnapshot.Empty;
+        // Any other missing revision (e.g. pruned, H-8) must never be read as "empty".
+        var snapshot = target == 0 ? ConfigSnapshot.Empty : await _store.GetRevisionSnapshotAsync(target);
+        if (snapshot is null) return false;
+
         await _store.RestoreAsync(snapshot);
         await _store.SetCurrentSequenceAsync(target);
+        return true;
     }
 
     public async Task RedoAsync()
@@ -92,7 +107,15 @@ public sealed class ConfigHistoryService
         await _store.SetCurrentSequenceAsync(target);
     }
 
-    private DateTimeOffset Cutoff => _clock.GetUtcNow() - _retention.Value;
+    // Clamped: a window longer than the representable past means nothing has expired.
+    private DateTimeOffset Cutoff
+    {
+        get
+        {
+            var now = _clock.GetUtcNow();
+            return now - DateTimeOffset.MinValue <= _retention.Value ? DateTimeOffset.MinValue : now - _retention.Value;
+        }
+    }
 
     private async Task<int> FloorAsync()
         => HistoryFloor.Of(await _store.ListRevisionsAsync(), await _store.GetCurrentSequenceAsync(), Cutoff);
