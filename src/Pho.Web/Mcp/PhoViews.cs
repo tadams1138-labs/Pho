@@ -37,8 +37,12 @@ public sealed class PhoViews
     public async Task<HistoryView> HistoryAsync() => HistoryView.From(await _history.ListAsync());
 
     public async Task<ReceivedRequestView> ReceivedRequestAsync(Guid id)
-        => ReceivedRequestView.From(await _received.GetAsync(id)
-                                    ?? throw new McpException($"Received request {id} does not exist."));
+    {
+        var request = await _received.GetAsync(id)
+                      ?? throw new McpException($"Received request {id} does not exist.");
+
+        return ReceivedRequestView.From(request, MatchedStubNames.Resolve(request.MatchedStubIds, await _stubs.ListAsync()));
+    }
 }
 
 public sealed record TreeView(IReadOnlyList<GroupView> Groups, IReadOnlyList<StubSummaryView> Stubs);
@@ -139,10 +143,11 @@ public sealed record ReceivedRequestView(
     string Body,
     MatchOutcome Outcome,
     IReadOnlyList<Guid> MatchedStubIds,
+    IReadOnlyList<MatchedStub> MatchedStubs,
     int ResponseStatus)
 {
-    public static ReceivedRequestView From(ReceivedRequest r)
-        => new(r.Id, r.ReceivedAt, r.Method, r.Path, r.Query, r.Headers, r.Body, r.Outcome, r.MatchedStubIds, r.ResponseStatus);
+    public static ReceivedRequestView From(ReceivedRequest r, IReadOnlyList<MatchedStub> matchedStubs)
+        => new(r.Id, r.ReceivedAt, r.Method, r.Path, r.Query, r.Headers, r.Body, r.Outcome, r.MatchedStubIds, matchedStubs, r.ResponseStatus);
 }
 
 public sealed record ChangeCount(int Changed);

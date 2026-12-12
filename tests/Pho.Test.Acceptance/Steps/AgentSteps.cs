@@ -219,6 +219,11 @@ public sealed class AgentSteps(PhoApp app, Configuration config)
     [Then("the agent sees that no stub matched")]
     public void SeesNoMatch() => _receivedRequest.GetProperty("outcome").GetString().Should().Be(nameof(MatchOutcome.NoMatch));
 
+    [Then("""^the agent sees the matched stubs "([^"]*)" and "([^"]*)"$""")]
+    public void SeesMatchedStubs(string first, string second)
+        => _receivedRequest.GetProperty("matchedStubs").EnumerateArray()
+            .Select(s => s.GetProperty("name").GetString()).Should().BeEquivalentTo(first, second);
+
     [Then("no received requests are recorded")]
     public async Task NoneRecorded()
         => (await app.Get<IReceivedRequestLog>().QueryAsync(null, null, 1, 10)).TotalCount.Should().Be(0);

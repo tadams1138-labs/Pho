@@ -79,7 +79,7 @@ position in the single-row `HistoryState`); resolution = `MockResolver`/`MockSer
 UI and agent interface) = `ConfigurationCommands` (refusal = `CommandRejectedException`); history
 list = `ConfigHistory`/`ConfigRevisionInfo`; agent interface = `Pho.Web.Mcp`; editor draft =
 `StubDraft`; tree = `GroupTree`, `TreeFlattener`, `TreeRow`, `TreeSelection`, `TreeDeletion`,
-`TreeMoveRules`, `TreeExpansion`, `TreeStubSelection`; group rename = `ConfigurationCommands.RenameGroupAsync` + inline form in `GroupTreeView` (`GroupRename` event); Basic helper = `BasicAuth`; body helpers =
+`TreeMoveRules`, `TreeExpansion`, `TreeStubSelection`; group rename = `ConfigurationCommands.RenameGroupAsync` + inline form in `GroupTreeView` (`GroupRename` event); matched stubs of a received request = `MatchedStubNames.Resolve` -> `MatchedStub(Id, Name)` (looked up from current stubs at display time via `StubLabel.For`; a deleted stub shows as `deleted stub <id>`; nothing stored, no schema change; the UI summary shows `matched: <name>`, the detail lists them, MCP `get_received_request` adds `matchedStubs`); Basic helper = `BasicAuth`; body helpers =
 `BodyFormatter`; import modes = `ImportMode.ReplaceAll/Merge`.
 
 ## Development process and coding standards

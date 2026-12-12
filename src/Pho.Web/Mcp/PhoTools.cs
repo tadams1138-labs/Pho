@@ -137,7 +137,7 @@ public sealed class PhoTools
 
     [McpServerTool(Name = "get_received_request", ReadOnly = true)]
     [Description("Gets one received request in full: time, method, path, query, every header, the whole " +
-                 "body, the match outcome, the matched stub ids and the status returned.")]
+                 "body, the match outcome, the matched stubs (id and name) and the status returned.")]
     public Task<ReceivedRequestView> GetReceivedRequestAsync([Description("The received request's id.")] Guid id)
         => Guard(() => _views.ReceivedRequestAsync(id));
 

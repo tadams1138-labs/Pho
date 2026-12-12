@@ -327,8 +327,8 @@ For each request:
     all but one, because stubs have no priority;
   - writes an error to the application log naming every matched stub (name and identity)
     together with the request's method and path; and
-  - flags the request as an ambiguous match in the received-requests view, with the number
-    of stubs it matched (see F5 and 8.5).
+  - flags the request as an ambiguous match in the received-requests view, identifying the
+    stubs it matched (see F5 and 8.5).
 - **M-9** Every request is recorded as a received request with its outcome and the status
   returned (see 5.7), regardless of outcome.
 - **M-10** Grouping has no influence on any of the above.
@@ -491,13 +491,14 @@ For each request:
   of the total pages, with previous and next navigation offered only where there is a page to
   go to. Changing the page size returns to the first page.
 - **F5.6 Summary per request.** Each listed request shows the time received (in UTC), method,
-  path, outcome — "matched", "no match", or an ambiguous-match flag with the number of
+  path, outcome — the matched stub, "no match", or an ambiguous-match flag with the number of
   stubs matched — and the status returned.
 - **F5.7 Full detail.** Opening a request shows it exactly as received: the query string (or an
   indication there was none), every header with its value, and the complete body (or an
   indication it was empty), together with the time received, the outcome and the status
-  returned. The view does not name the stub that answered a request, nor the stubs an
-  ambiguous request matched (the log and the 500 response body do, M-8).
+  returned. For a matched request the detail names the stub; for an ambiguous match it
+  identifies every stub that matched, so overlapping stubs can be found and fixed. A stub
+  is named as it is in the stub tree; one deleted since the request is shown as deleted.
 - **F5.8 Clear.** The author can clear the log; the view is then empty. Clearing is not part of
   configuration history and cannot be undone.
 - **F5.9** Verification is by inspection (D-1): a person in this view, or an agent through the
@@ -674,7 +675,7 @@ AI agents connect to Pho and do everything a test author can do in the admin int
   available. Undo and redo tell the agent the history afterwards.
 - **F13.8 Received requests.** An agent can list received requests newest first, filtered by
   method and by URL-path substring, in pages of up to 200; read one in full — time received,
-  method, path, query, every header, the whole body, the match outcome, the identities of the
+  method, path, query, every header, the whole body, the match outcome, the identities and names of the
   matched stubs and the status returned; and clear the log (F5.8).
 - **F13.9 Context.** Besides acting, an agent can load read-only views as context: the stub
   tree, one stub, one received request, the history and the export document.
@@ -778,7 +779,7 @@ From top to bottom:
 - **L-26 List.** As in F5.2–F5.6, with each row offering a details toggle that expands the full
   request detail (F5.7) beneath the row; one request's detail is open at a time.
 - **L-27 Ambiguous matches are flagged** prominently as errors, with the number of stubs
-  matched.
+  matched and, in the detail, which stubs they are.
 - **L-28 States.** Loading; empty ("No received requests."); populated.
 
 ### 8.6 Export and import flow

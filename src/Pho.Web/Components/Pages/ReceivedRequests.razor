@@ -1,6 +1,7 @@
 @page "/received"
 @rendermode InteractiveServer
 @inject IReceivedRequestLog Log
+@inject StubService Stubs
 
 <h1>Received requests</h1>
 
@@ -50,6 +51,16 @@ else
                     <tr>
                         <td colspan="6">
                             <div class="detail">
+                                @if (r.MatchedStubIds.Count > 0)
+                                {
+                                    <strong>Matched stubs:</strong>
+                                    <ul class="matched-stubs">
+                                        @foreach (var m in Matched(r))
+                                        {
+                                            <li>@m.Name</li>
+                                        }
+                                    </ul>
+                                }
                                 <strong>Query:</strong> <code>@(string.IsNullOrEmpty(r.Query) ? "(none)" : r.Query)</code>
                                 <strong>Headers:</strong>
                                 <ul>
@@ -80,6 +91,7 @@ else
     private int _pageSize = 20;
     private int _page = 1;
     private Guid? _expanded;
+    private IReadOnlyList<Stub> _stubs = Array.Empty<Stub>();
 
     private int TotalPages => _result is null || _result.TotalCount == 0
         ? 1
@@ -94,6 +106,7 @@ else
             string.IsNullOrWhiteSpace(_pathFilter) ? null : _pathFilter.Trim(),
             _page,
             _pageSize);
+        _stubs = await Stubs.ListAsync();
     }
 
     private async Task ApplyFilterAsync()
@@ -131,9 +144,11 @@ else
 
     private void Toggle(Guid id) => _expanded = _expanded == id ? null : id;
 
-    private static string Describe(ReceivedRequest r) => r.Outcome switch
+    private IReadOnlyList<MatchedStub> Matched(ReceivedRequest r) => MatchedStubNames.Resolve(r.MatchedStubIds, _stubs);
+
+    private string Describe(ReceivedRequest r) => r.Outcome switch
     {
-        MatchOutcome.MatchedOne => "matched",
+        MatchOutcome.MatchedOne => $"matched: {Matched(r).FirstOrDefault()?.Name}",
         MatchOutcome.Ambiguous => $"AMBIGUOUS ({r.MatchedStubIds.Count} stubs)",
         _ => "no match"
     };
