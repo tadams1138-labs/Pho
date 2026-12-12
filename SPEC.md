@@ -59,6 +59,8 @@ the same endpoint without editing test code.
 - Persistent storage that survives restarts, and configurable retention.
 - A single shared instance: one global set of stubs for everyone.
 - An agent interface through which AI agents do everything the admin interface offers (F13).
+- An admin interface that assistive technology and AI agents driving a browser can understand
+  and operate (F14), with built-in help that is also published for agents (F15).
 
 ### 2.2 Not in scope (candidates for later versions)
 
@@ -85,6 +87,8 @@ the same endpoint without editing test code.
 - **AI agent** — a non-human author working for a test author (for example a coding assistant).
   It connects to the agent interface and does what a test author does in the admin interface:
   sets up stubs for a test run, inspects what the system under test sent, tidies up afterwards.
+  An agent may also drive the admin interface itself through a browser, as the test author's
+  assistant (F14).
 - **System under test** — a non-human client: the application or test process whose HTTP
   requests Pho answers. It never authenticates and never configures anything; it simply sends
   requests to the mock-serving surface and receives responses.
@@ -429,8 +433,8 @@ For each request:
 - **F3.3 Nesting.** Groups nest to any depth and the tree shows the hierarchy. Any operation
   that would make a group its own ancestor is refused.
 - **F3.4 Placement of stubs.** A stub lives in one group or at the top level; stubs at the top
-  level appear at the root of the tree. Stubs are moved between groups by dragging (F3.5); the
-  editor has no group field.
+  level appear at the root of the tree. Stubs are moved between groups by dragging (F3.5) or with
+  **move selected** (F3.10); the editor has no group field.
 - **F3.5 Rearrange by dragging.** Dragging a stub or group onto a group row moves it into that
   group; dropping onto a stub row means "into the group holding that stub"; dropping onto the
   top-level drop area moves it to the root.
@@ -459,6 +463,12 @@ For each request:
   selected groups and the groups nested under them when something is selected (a selection of
   stubs only affects no groups).
 - **F3.9 Grouping does not affect matching** (G-4).
+- **F3.10 Move without dragging.** Everything dragging does can also be done without dragging:
+  the author selects rows, chooses a destination — the top level or any group — and uses **move
+  selected**. The whole selection moves under exactly the rules of F3.5 (illegal or no-op moves
+  are skipped, a moving group carries its contents, all of it is one undoable change, the target
+  group is expanded). If nothing can move, nothing is recorded and Pho says that nothing was
+  moved. The action is offered only while something is selected.
 
 ### F4 — Match requests and serve responses
 
@@ -685,6 +695,55 @@ AI agents connect to Pho and do everything a test author can do in the admin int
   when reopened). Saving a stub that an agent changed in the meantime replaces the agent's version;
   both saves are in history, so either can be got back with undo.
 
+### F14 — Operable by assistive technology and agents
+
+The admin interface can be understood and operated without seeing it: through a screen reader,
+from the keyboard, or by an AI agent driving a web browser for a test author. Such agents read
+the page as structure and text, so the same qualities serve both.
+
+- **F14.1 Every control has a name.** Every field has a label that says what it holds, and every
+  button and link has a name that says what it does — including controls shown only as a symbol
+  and controls repeated on every row (for example, which rule a remove action removes).
+- **F14.2 The tree describes itself.** The stub tree presents itself as a tree, named as such:
+  each row states its nesting level, whether it is selected and, for a group with contents,
+  whether it is expanded; the tree states which row the keyboard is on (F11).
+- **F14.3 Outcomes are text, and are announced.** Nothing is conveyed by color or symbol alone:
+  saved or unsaved state, validation messages, a disabled stub, an ambiguous match and the
+  availability of undo and redo are all stated in words. Because actions take effect without a
+  page reload (L-1), the stubs screen keeps a status message describing the outcome of the latest
+  action — saved, not saved with how many problems to fix, duplicated, deleted, moved or that
+  nothing was moved, enabled or disabled, group added, undone or redone, imported or import
+  failed, reverted — and assistive technology announces it when it changes. Validation messages
+  and import errors are read out as soon as they appear; format and validate verdicts (F8) are
+  announced; the received-requests count is announced when it changes.
+- **F14.4 Nothing needs dragging.** Every action available by drag-and-drop has an equivalent
+  that needs no dragging (F3.10).
+- **F14.5 Each view says where it is.** Each screen has its own page title and main heading
+  naming the view; while a stub is open, the title names it ("Edit stub 'Get user' — Pho", or
+  "New stub — Pho"). The product name in the header is branding, not the page's heading.
+- **F14.6 Nothing hidden.** No page carries text addressed to AI agents, or to anyone, that the
+  person using the page cannot see — no hidden or off-screen text, no comments and no metadata
+  with instructions. Guidance for agents is the visible help (F15), which a person can read too.
+
+### F15 — Built-in help
+
+- **F15.1 A help screen.** The admin interface has a **Help** screen, linked from the header of
+  every screen.
+- **F15.2 What it explains.** What the screens cannot show on their own: what Pho is, the admin
+  interface versus the mock-serving surface, stubs and groups, how a request is matched (method,
+  path types, query, header and body rules, the value rules), case sensitivity of names and
+  values, that **stubs have no priority and two enabled matches are an error**, that undo and redo
+  act on the whole configuration, what the received-requests screen records and shows, the
+  export and import modes, and the agent interface.
+- **F15.3 Published for agents.** The same help is published as plain text in Markdown at the
+  well-known address AI agents look for by convention, on the admin interface (never on the
+  mock-serving surface) and under its sub-path behind a reverse proxy (9.2). The help screen and
+  the published text come from one source, so they cannot differ.
+- **F15.4 Pointer to the agent interface.** The help says that the agent interface (F13) exists
+  and what it offers, so that an agent driving the browser can suggest connecting it for bulk or
+  scripted work. It gives the agent interface's address relative to the admin interface's
+  address, and the full address as reached by the current visitor, sub-path included.
+
 ## 8. Screens, layout and navigation
 
 ### 8.1 Overall
@@ -692,8 +751,9 @@ AI agents connect to Pho and do everything a test author can do in the admin int
 - **L-1** The admin interface is used in a web browser and behaves as a single interactive
   application: actions take effect without full page reloads.
 - **L-2** A header shows the product name ("Pho — Mock Web Service"), navigation between the
-  two screens — **Stubs** (the starting screen) and **Received requests** — and the theme
-  control (light, dark, follow system).
+  two screens — **Stubs** (the starting screen) and **Received requests** — a link to the
+  **Help** screen (F15), and the theme control (light, dark, follow system). Each screen sets its
+  own title and main heading (F14.5).
 
 ### 8.2 Stubs screen — toolbars
 
@@ -705,8 +765,10 @@ From top to bottom:
   shown here.
 - **L-4 Authoring toolbar.** New stub; a new-group name box with its "in" chooser (top level
   or any group) and an add-group action; delete selected (showing how many rows are selected,
-  offered only with a selection); enable and disable (each showing how many stubs it would
-  change, F2.6); undo and redo (F6.6).
+  offered only with a selection); a "move selected to" chooser (top level or any group) with its
+  move-selected action (F3.10, offered only with a selection); enable and disable (each showing
+  how many stubs it would change, F2.6); undo and redo (F6.6). Beneath the page heading, above the
+  toolbars, the status message of F14.3.
 - **L-5 Prompts.** The delete confirmation (F3.6) and the unsaved-changes prompt (F1.11) appear
   as bars above the workspace.
 
@@ -733,7 +795,8 @@ From top to bottom:
 - **L-11 Drag and drop** as in F3.5, with the hovered drop target highlighted and a top-level
   drop area ("Drop here to move to the top level") beneath the rows.
 - **L-12** Expand all and collapse all sit above the tree (F3.8), with a short hint explaining
-  the click, keyboard and drag interactions.
+  the click, keyboard and drag interactions and pointing to move selected as the alternative to
+  dragging.
 - **L-13 States.** Loading; **empty** — no groups or stubs yet, with a prompt to create the
   first one; populated.
 
@@ -741,7 +804,7 @@ From top to bottom:
 
 - **L-14** The editor is a panel beside the tree, not a separate page. It shows exactly when one
   stub is selected (or a new stub is being created). With several rows selected the pane says
-  how many and suggests deleting them together, dragging them into a group, or selecting one
+  how many and suggests deleting them together, moving them into a group, or selecting one
   stub; with nothing selected it invites selecting or creating a stub.
 - **L-15 Header.** The stub's name ("New stub" for an unsaved one), a status — unsaved changes,
   not saved yet, or saved — and the actions **save** (offered for a new stub or when there are
@@ -800,6 +863,12 @@ From top to bottom:
 - **L-33** The theme follows the system preference unless an explicit choice is stored; the
   stored choice overrides the preference and is applied before the first paint; returning to
   "follow system" forgets the stored choice.
+
+### 8.8 Help screen
+
+- **L-34** The help screen shows the built-in help (F15) as formatted text with headings, under
+  the same header as every screen. Its links lead to the other screens and to the published copy
+  of the help, relative to wherever the admin interface is served (N-5).
 
 ## 9. The two surfaces and hosting behind a reverse proxy
 
@@ -934,6 +1003,10 @@ configuration at all:
 - **Admin interface** — the browser-based interface in which test authors manage stubs, groups,
   history, backups and received requests.
 - **System under test** — the software being tested, whose requests Pho answers.
+- **Help** — the built-in explanation of Pho (F15), shown as a screen and published as text for
+  AI agents.
+- **Live status message** — the text on the stubs screen that states the outcome of the latest
+  action and is announced by assistive technology (F14.3).
 - **Export / import** — writing the whole configuration to a file, and restoring it from one.
 - **Single shared instance** — one global configuration per running Pho, with no per-session
   isolation.

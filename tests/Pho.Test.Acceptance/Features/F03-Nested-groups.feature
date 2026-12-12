@@ -244,6 +244,56 @@ Feature: F3 — Organize stubs into nested groups
       Then "Refund" is shown inside "Orders"
       And "History" is shown inside "Orders"
 
+  Rule: Moving without dragging
+    Every move that dragging offers is also a toolbar action over the selection, for keyboard and
+    assistive-technology users and for browser agents that cannot drag.
+
+    Background:
+      Given these groups:
+        | name     |
+        | Payments |
+        | Orders   |
+      And these stubs:
+        | name    | path     | group    |
+        | Refund  | /refund  | Payments |
+        | Charge  | /charge  | Payments |
+        | History | /history |          |
+      And I am on the stubs screen
+      And the whole tree is expanded
+
+    Scenario: Move the selection into a group as one undoable change
+      When I select "Refund"
+      And I ctrl-click "History"
+      And I move the selection into "Orders"
+      Then "Refund" is shown inside "Orders"
+      And "History" is shown inside "Orders"
+      When I undo
+      Then "Refund" is shown inside "Payments"
+      And "History" is shown at the top level
+
+    Scenario: Move the selection to the top level
+      When I select "Charge"
+      And I move the selection to the top level
+      Then "Charge" is shown at the top level
+
+    Scenario: A move that would put a group inside itself moves nothing
+      When I select "Payments"
+      And I move the selection into "Payments"
+      Then the stub tree shows exactly:
+        | row      | level |
+        | Orders   | 0     |
+        | Payments | 0     |
+        | Charge   | 1     |
+        | Refund   | 1     |
+        | History  | 0     |
+      And no change has been recorded
+      And the screen announces "Nothing was moved."
+
+    Scenario: Moving is offered only with a selection
+      Then the move action is not offered
+      When I select "Refund"
+      Then the move action is offered
+
   Rule: Selecting many rows and deleting them together
 
     Background:

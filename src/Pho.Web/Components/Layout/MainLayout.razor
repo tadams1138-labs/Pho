@@ -1,13 +1,14 @@
 @inherits LayoutComponentBase
 
-<main>
+<div class="page">
     <header>
-        <h1>Pho — Mock Web Service</h1>
-        <nav>
+        <p class="brand">Pho — Mock Web Service</p>
+        <nav aria-label="Main">
             @* Relative to the page's <base href>, so the links survive a sub-path reverse proxy. *@
             <a href="./">Stubs</a>
             <a href="received">Received requests</a>
-            <span class="theme-toggle">
+            <a href="help">Help</a>
+            <span class="theme-toggle" role="group" aria-label="Theme">
                 Theme:
                 <button type="button" onclick="phoSetTheme('light')">Light</button>
                 <button type="button" onclick="phoSetTheme('dark')">Dark</button>
@@ -15,5 +16,7 @@
             </span>
         </nav>
     </header>
-    @Body
-</main>
+    <main>
+        @Body
+    </main>
+</div>

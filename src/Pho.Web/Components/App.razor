@@ -7,7 +7,7 @@
        sub-path, which arrives as the request's PathBase; served at a host root this is just "/".
        See SPEC.md section 9.2 (N-5) and AGENTS.md. *@
     <base href="@BaseHref" />
-    <title>Pho — Mock Web Service</title>
+    @* No fixed <title>: every view sets its own with <PageTitle>, rendered through HeadOutlet. *@
     <style>
         :root { --bg: #ffffff; --fg: #1a1a1a; --border: #e5e5e5; --muted: #666; --accent: #0b5; --err: #b00020; }
         @@media (prefers-color-scheme: dark) {
@@ -18,8 +18,9 @@
 
         body { font-family: system-ui, sans-serif; margin: 0; color: var(--fg); background: var(--bg); }
         /* Wide: the tree and the editor sit side by side, and stub paths are long. */
-        main { max-width: 1600px; margin: 0 auto; padding: 1.5rem; }
-        header h1 { font-size: 1.4rem; }
+        .page { max-width: 1600px; margin: 0 auto; padding: 1.5rem; }
+        /* The product name is branding, not a heading: each view's own h1 says where you are. */
+        header .brand { font-size: 1.4rem; font-weight: 700; margin: 0.6rem 0; }
         header nav a { margin-right: 1rem; color: var(--accent); }
         table { width: 100%; border-collapse: collapse; margin-top: 1rem; }
         th, td { text-align: left; padding: 0.4rem 0.6rem; border-bottom: 1px solid var(--border); }
@@ -108,6 +109,10 @@
         table.rules th { font-size: 0.8rem; color: var(--muted); }
         .detail code { display: block; }
         .theme-toggle { margin-left: auto; font-size: 0.85rem; }
+        /* Outcome of the latest action, announced to assistive technology (aria-live). */
+        .status { min-height: 1.2rem; margin: 0 0 0.6rem; font-size: 0.9rem; }
+        .help { max-width: 52rem; line-height: 1.5; }
+        .help code { font-family: monospace; }
     </style>
     <script>
         // Apply any stored theme before render to avoid a flash.

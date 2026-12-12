@@ -8,19 +8,20 @@
         @(IsDirty ? "● Unsaved changes" : IsNew ? "Not saved yet" : "Saved")
     </span>
     <div class="editor-actions">
-        <button type="button" class="primary" disabled="@(!IsDirty && !IsNew)" @onclick="() => OnSave.InvokeAsync()">Save</button>
-        <button type="button" disabled="@(!IsDirty)" @onclick="() => OnRevert.InvokeAsync()">Revert</button>
+        <button type="button" class="primary" disabled="@(!IsDirty && !IsNew)" data-testid="save" @onclick="() => OnSave.InvokeAsync()">Save</button>
+        <button type="button" disabled="@(!IsDirty)" data-testid="revert" @onclick="() => OnRevert.InvokeAsync()">Revert</button>
         @if (!IsNew)
         {
-            <button type="button" @onclick="() => OnDuplicate.InvokeAsync()">Duplicate</button>
+            <button type="button" data-testid="duplicate" @onclick="() => OnDuplicate.InvokeAsync()">Duplicate</button>
         }
-        <button type="button" @onclick="() => OnClose.InvokeAsync()">Close</button>
+        <button type="button" data-testid="close" @onclick="() => OnClose.InvokeAsync()">Close</button>
     </div>
 </div>
 
 @if (Errors.Count > 0)
 {
-    <ul class="errors">
+    @* role="alert": read out as soon as a refused save shows them (SPEC.md F14.3). *@
+    <ul class="errors" role="alert">
         @foreach (var error in Errors)
         {
             <li>@error</li>
@@ -39,7 +40,8 @@
            @oninput="e => SetAsync(() => Draft.Description = e.Value?.ToString() ?? string.Empty)" />
 </label>
 
-@* No group control: the tree already shows where the stub lives, and a stub is moved by dragging it. *@
+@* No group control: the tree already shows where the stub lives, and a stub is moved by dragging it
+   or with "Move selected to" (SPEC.md F3.10). *@
 <label class="inline">
     <input type="checkbox" checked="@Draft.Enabled"
            @onchange="e => SetAsync(() => Draft.Enabled = (bool)e.Value!)" /> Enabled
@@ -140,7 +142,7 @@
     @if (ParamRuleDraft.TakesValue(Draft.BodyMatchType))
     {
         <div>Request body value</div>
-        <BodyEditor Value="@Draft.BodyMatchValue" ValueChanged="value => SetAsync(() => Draft.BodyMatchValue = value)" />
+        <BodyEditor Label="Request body value" Value="@Draft.BodyMatchValue" ValueChanged="value => SetAsync(() => Draft.BodyMatchValue = value)" />
     }
 }
 
@@ -157,7 +159,7 @@
 </details>
 
 <div>Response body</div>
-<BodyEditor Value="@Draft.Body" ValueChanged="value => SetAsync(() => Draft.Body = value)" />
+<BodyEditor Label="Response body" Value="@Draft.Body" ValueChanged="value => SetAsync(() => Draft.Body = value)" />
 
 @code {
     [Parameter] public required StubDraft Draft { get; set; }

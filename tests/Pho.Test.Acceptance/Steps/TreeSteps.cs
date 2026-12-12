@@ -56,6 +56,28 @@ public sealed class TreeSteps(Screens ui, Configuration config)
     [When("""^I drag "([^"]*)" to the top level$""")]
     public Task DragToTop(string label) => ui.Drag(label, null);
 
+    // ---- moving without dragging ---------------------------------------------------------------
+
+    private AngleSharp.Dom.IElement MoveTargetPicker()
+        => ui.Stubs.FindAll(".toolbar label").First(l => Screens.Text(l).StartsWith("Move selected to")).QuerySelector("select")!;
+
+    [When("""^I move the selection into "([^"]*)"$""")]
+    public async Task MoveSelectionInto(string group)
+    {
+        await ui.Choose(MoveTargetPicker(), (await config.Group(group)).Id.ToString());
+        await ui.Click("Move selected");
+    }
+
+    [When("I move the selection to the top level")]
+    public async Task MoveSelectionToTop()
+    {
+        await ui.Choose(MoveTargetPicker(), "");
+        await ui.Click("Move selected");
+    }
+
+    [Then("^the move action is (offered|not offered)$")]
+    public void MoveOffered(string offered) => Screens.IsOffered(ui.Button("Move selected")).Should().Be(offered == "offered");
+
     [When("""^I add a group "([^"]*)"$""")]
     public async Task AddGroup(string name)
     {

@@ -3,5 +3,3 @@
 Work not yet done. Details for each item are in `TODO/<number>-<title>.md`.
 When an item is fully implemented it is removed from this list, its detail file is
 deleted, and the implemented behavior is described in the spec.
-
-- **2** — [Make the admin UI agent-friendly](TODO/2-make-the-admin-ui-agent-friendly.md)

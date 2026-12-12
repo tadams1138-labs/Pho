@@ -56,7 +56,7 @@ public sealed class HostingSteps(PhoApp app, MockSteps mock)
     public async Task AdminAtDefault()
     {
         var html = await _client.GetStringAsync($"http://localhost:{PhoApp.DefaultAdminPort}/");
-        html.Should().Contain("<title>Pho");
+        html.Should().Contain("Pho</title>");
     }
 
     [Then("the mock surface answers at its own default address")]
@@ -74,7 +74,7 @@ public sealed class HostingSteps(PhoApp app, MockSteps mock)
     // ---- the two surfaces ---------------------------------------------------------------------
 
     /// <summary>The pages and endpoints the admin surface serves.</summary>
-    private static readonly string[] AdminPaths = ["/", "/received", "/health", "/export"];
+    private static readonly string[] AdminPaths = ["/", "/received", "/help", "/llms.txt", "/health", "/export"];
 
     [Given("a stub for every path the admin surface serves")]
     public async Task StubPerAdminPath()
@@ -116,8 +116,10 @@ public sealed class HostingSteps(PhoApp app, MockSteps mock)
     [Then("the admin surface still serves its own pages at those paths")]
     public async Task AdminStillServes()
     {
-        (await app.Admin.GetStringAsync("/")).Should().Contain("<title>Pho");
+        (await app.Admin.GetStringAsync("/")).Should().Contain("Pho</title>");
         (await app.Admin.GetStringAsync("received")).Should().Contain("Received requests");
+        (await app.Admin.GetStringAsync("help")).Should().Contain("<title>Help");
+        (await app.Admin.GetStringAsync("llms.txt")).Should().StartWith("# ");
         (await app.Admin.GetStringAsync("health")).Should().Be("Healthy");
         (await app.Admin.GetAsync("export")).Content.Headers.ContentType!.MediaType.Should().Be("application/json");
     }
@@ -142,7 +144,7 @@ public sealed class HostingSteps(PhoApp app, MockSteps mock)
 
     [Then("the admin UI is served at the configured admin address")]
     public async Task AdminAtConfigured()
-        => (await app.ClientFor(ConfiguredAdminPort).GetStringAsync("/")).Should().Contain("<title>Pho");
+        => (await app.ClientFor(ConfiguredAdminPort).GetStringAsync("/")).Should().Contain("Pho</title>");
 
     [Then("nothing is mocked at the configured admin address")]
     public async Task NothingMocked()

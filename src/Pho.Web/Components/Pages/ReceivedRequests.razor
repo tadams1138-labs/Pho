@@ -3,11 +3,13 @@
 @inject IReceivedRequestLog Log
 @inject StubService Stubs
 
+<PageTitle>Received requests — Pho</PageTitle>
+
 <h1>Received requests</h1>
 
 <div class="toolbar">
-    <input type="text" placeholder="Method (e.g. GET)" @bind="_method" @bind:event="oninput" />
-    <input type="text" placeholder="Path contains…" @bind="_pathFilter" @bind:event="oninput" />
+    <input type="text" placeholder="Method (e.g. GET)" aria-label="Method filter" @bind="_method" @bind:event="oninput" />
+    <input type="text" placeholder="Path contains…" aria-label="Path filter" @bind="_pathFilter" @bind:event="oninput" />
     <button @onclick="ApplyFilterAsync">Filter</button>
     <label>Page size
         <select @bind="_pageSize" @bind:after="ResetToFirstPageAsync">
@@ -26,11 +28,11 @@
 }
 else if (_result.TotalCount == 0)
 {
-    <p>No received requests.</p>
+    <p role="status">No received requests.</p>
 }
 else
 {
-    <p>@_result.TotalCount total — page @_result.Page of @TotalPages</p>
+    <p role="status">@_result.TotalCount total — page @_result.Page of @TotalPages</p>
     <table>
         <thead>
             <tr><th>Received (UTC)</th><th>Method</th><th>Path</th><th>Outcome</th><th>Status</th><th></th></tr>
@@ -44,7 +46,7 @@ else
                     <td>@r.Path</td>
                     <td>@Describe(r)</td>
                     <td>@r.ResponseStatus</td>
-                    <td><button @onclick="() => Toggle(r.Id)">@(_expanded == r.Id ? "Hide" : "Details")</button></td>
+                    <td><button aria-expanded="@(_expanded == r.Id ? "true" : "false")" @onclick="() => Toggle(r.Id)">@(_expanded == r.Id ? "Hide" : "Details")</button></td>
                 </tr>
                 @if (_expanded == r.Id)
                 {

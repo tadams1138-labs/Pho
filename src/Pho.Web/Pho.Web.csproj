@@ -6,7 +6,13 @@
   </ItemGroup>
 
   <ItemGroup>
+    <PackageReference Include="Markdig" Version="1.6.0" />
     <PackageReference Include="ModelContextProtocol.AspNetCore" Version="2.4.1" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- The one source of the Help page and /llms.txt (SPEC.md F15). -->
+    <EmbeddedResource Include="Help\help.md" LogicalName="Pho.Web.Help.help.md" />
   </ItemGroup>
 
   <PropertyGroup>

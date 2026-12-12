@@ -6,7 +6,12 @@
    own beyond the twisty. Every row is a single unwrapped line — the tree scrolls sideways for
    long paths rather than reflowing. *@
 
-<div class="tree" tabindex="0" role="tree" aria-multiselectable="true" @ref="_treeElement"
+@* Tree semantics for assistive technology and browser agents (SPEC.md F14.2): the rows are a flat
+   list, so each treeitem states its own level and, for a group with contents, whether it is
+   expanded; aria-activedescendant names the row the keyboard is on (F11). *@
+<div class="tree" id="stub-tree" tabindex="0" role="tree" aria-multiselectable="true" aria-label="Stubs and groups"
+     aria-activedescendant="@(ActiveId is Guid active && Rows.Any(r => r.Id == active) ? RowElementId(active) : null)"
+     @ref="_treeElement"
      @onkeydown="OnKeyDownAsync"
      @ondragover:preventDefault="true"
      @ondrop="() => OnDropAsync(null)">
@@ -18,6 +23,8 @@
              class="tree-row @RowClass(row)"
              role="treeitem"
              aria-selected="@(Selection.Contains(row.Id) ? "true" : "false")"
+             aria-level="@(row.Depth + 1)"
+             aria-expanded="@(row is { Kind: TreeRowKind.Group, HasChildren: true } ? (row.Expanded ? "true" : "false") : null)"
              style="@Indent(row)"
              draggable="true"
              @ondragstart="() => OnDragStart(row)"
@@ -48,24 +55,24 @@
                 {
                     @* Inline rename form: Enter saves, Escape cancels. Keys stay inside the input so
                        the tree's own shortcuts (space selects, Delete deletes) do not fire. *@
-                    <span class="group">📁</span>
-                    <input type="text" class="rename-input" @ref="_renameInput" aria-label="Group name" placeholder="Group name"
+                    <span class="group"><span aria-hidden="true">📁</span></span>
+                    <input type="text" class="rename-input" data-testid="rename-input" @ref="_renameInput" aria-label="Group name" placeholder="Group name"
                            value="@_renameText"
                            @oninput="e => _renameText = e.Value?.ToString() ?? string.Empty"
                            @onclick:stopPropagation="true"
                            @onkeydown:stopPropagation="true"
                            @onkeydown="OnRenameKeyDownAsync" />
-                    <button type="button" class="rename-save" aria-label="Save name of @group.Name"
+                    <button type="button" class="rename-save" data-testid="rename-save" aria-label="Save name of @group.Name"
                             @onclick:stopPropagation="true"
                             @onclick="() => CommitRenameAsync(group)">Save</button>
-                    <button type="button" class="rename-cancel" aria-label="Cancel renaming @group.Name"
+                    <button type="button" class="rename-cancel" data-testid="rename-cancel" aria-label="Cancel renaming @group.Name"
                             @onclick:stopPropagation="true"
                             @onclick="CancelRename">Cancel</button>
                 }
                 else
                 {
-                    <span class="group">📁 @group.Name</span>
-                    <button type="button" class="rename" aria-label="Rename @group.Name"
+                    <span class="group"><span aria-hidden="true">📁</span> @group.Name</span>
+                    <button type="button" class="rename" data-testid="rename-group" aria-label="Rename @group.Name"
                             @onclick:stopPropagation="true"
                             @onclick="() => BeginRename(group)">Rename</button>
                 }

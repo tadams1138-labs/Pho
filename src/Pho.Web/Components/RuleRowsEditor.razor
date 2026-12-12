@@ -15,11 +15,11 @@
         {
             <tr @key="row">
                 <td>
-                    <input type="text" value="@row.Name" placeholder="@Placeholder"
+                    <input type="text" value="@row.Name" placeholder="@Placeholder" aria-label="@Noun name"
                            @oninput="e => SetAsync(() => row.Name = e.Value?.ToString() ?? string.Empty)" />
                 </td>
                 <td>
-                    <select value="@row.Type"
+                    <select value="@row.Type" aria-label="@Noun rule"
                             @onchange="e => SetAsync(() => row.Type = Enum.Parse<MatchRuleType>(e.Value!.ToString()!))">
                         @foreach (var type in Enum.GetValues<MatchRuleType>())
                         {
@@ -31,7 +31,7 @@
                     @if (ParamRuleDraft.TakesValue(row.Type))
                     {
                         @* A Basic credential reads back as its user id and password on hover (F12). *@
-                        <input type="text" value="@row.Value" title="@BasicAuth.Describe(row.Value)"
+                        <input type="text" value="@row.Value" title="@BasicAuth.Describe(row.Value)" aria-label="@Noun value"
                                @oninput="e => SetAsync(() => row.Value = e.Value?.ToString() ?? string.Empty)" />
                     }
                     else
@@ -44,12 +44,12 @@
                        PRESENT / ABSENT compare no value. See SPEC.md F1.8 and C-3/C-4. *@
                     @if (ParamRuleDraft.TakesIgnoreCase(row.Type))
                     {
-                        <input type="checkbox" checked="@row.IgnoreCase" title="Ignore case"
+                        <input type="checkbox" checked="@row.IgnoreCase" title="Ignore case" aria-label="Ignore case"
                                @onchange="e => SetAsync(() => row.IgnoreCase = (bool)e.Value!)" />
                     }
                 </td>
                 <td>
-                    <button type="button" @onclick="() => SetAsync(() => Rows.Remove(row))">Remove</button>
+                    <button type="button" aria-label="Remove @Noun.ToLowerInvariant() rule @row.Name" @onclick="() => SetAsync(() => Rows.Remove(row))">Remove</button>
                 </td>
             </tr>
         }

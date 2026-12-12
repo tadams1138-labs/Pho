@@ -13,6 +13,7 @@ Pho is a **mock web service** — a configurable stub server that imitates real 
 - JSON/XML body formatting and validation, Basic-auth header helper, spell-check hints, light/dark theme
 - Export/import for backup; runs as a single Docker container; works behind a reverse proxy
 - An MCP endpoint so AI agents (Claude Code and other MCP clients) can do everything the admin UI does
+- A built-in Help page (also served as Markdown at `/llms.txt`), and an admin UI that screen readers, keyboard users and browser-driving agents can operate
 
 **How to use it**
 
@@ -141,6 +142,8 @@ docker compose down -v    # stop and delete the data volume
 ### AI agents (MCP)
 
 The admin port also serves an MCP endpoint at `/mcp`, under the same sub-path when Pho runs behind a reverse proxy (e.g. `https://host/Pho/mcp`). It has no authentication, like the admin UI, so keep Pho on a trusted network. Agents get tools for every admin UI action and read-only resources (`pho://tree`, `pho://stubs/{id}`, `pho://received-requests/{id}`, `pho://history`, `pho://export`). Changes an agent makes show up in the same undo/redo history as changes made in the UI. See F13 in [SPEC.md](SPEC.md).
+
+Agents that drive the admin UI in a browser (for example Claude in Chrome) can read the built-in help at `/llms.txt` (the same text as the Help page, under the same sub-path), which explains matching, history and the MCP endpoint. See F14 and F15 in [SPEC.md](SPEC.md).
 
 ### Backup and restore
 

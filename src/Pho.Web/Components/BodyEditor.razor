@@ -1,18 +1,24 @@
 @* Textarea with JSON/XML format + validate buttons and spell-check (F8/F9). Two-way bind via @bind-Value. *@
 
-<textarea class="body-editor" value="@Value" @oninput="OnInputAsync" spellcheck="true" rows="6"></textarea>
+<textarea class="body-editor" aria-label="@Label" value="@Value" @oninput="OnInputAsync" spellcheck="true" rows="6"></textarea>
 <div class="body-tools">
     <button type="button" @onclick="@(() => ApplyAsync(BodyFormatter.FormatJson(Value), apply: true))">Format JSON</button>
     <button type="button" @onclick="@(() => Report(BodyFormatter.FormatJson(Value)))">Validate JSON</button>
     <button type="button" @onclick="@(() => ApplyAsync(BodyFormatter.FormatXml(Value), apply: true))">Format XML</button>
     <button type="button" @onclick="@(() => Report(BodyFormatter.FormatXml(Value)))">Validate XML</button>
-    @if (_message is not null)
-    {
-        <span class="@(_ok ? "ok" : "err")">@_message</span>
-    }
+    @* A live region, always present, so the verdict is announced when it appears. *@
+    <span role="status" aria-live="polite">
+        @if (_message is not null)
+        {
+            <span class="@(_ok ? "ok" : "err")">@_message</span>
+        }
+    </span>
 </div>
 
 @code {
+    /// <summary>The box's accessible name, matching the caption shown above it.</summary>
+    [Parameter] public required string Label { get; set; }
+
     [Parameter] public string Value { get; set; } = "";
     [Parameter] public EventCallback<string> ValueChanged { get; set; }
 
