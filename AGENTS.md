@@ -239,6 +239,3 @@ detail file. When an item is fully implemented, describe the behavior in the spe
 remove it from `TODO.md`, delete its detail file, and ask whether to renumber.
 
 ## Lessons for shared skills
-
-- 2026-12-12 · dotnet-mcp · The official C# MCP SDK (`ModelContextProtocol.AspNetCore` 2.4.x) defaults `HttpServerTransportOptions.Stateless` to true as of the 2026-07-28 protocol revision (sessions removed from Streamable HTTP), so `notifications/resources/updated` and other server-initiated messages are unavailable unless you opt back into sessions for legacy clients; design resources as pull-only. Evidence: `HttpServerTransportOptions.Stateless` XML docs in ModelContextProtocol.AspNetCore 2.4.1; `src/Pho.Web/Mcp/McpJson.cs`.
-- 2026-12-12 · dotnet-mcp · Throwing `ModelContextProtocol.McpException` from a tool method returns a normal tool result with `isError: true` and the exception message (the model sees it and can self-correct); other exceptions are reported with a generic message. Map domain validation exceptions to `McpException` at the tool boundary. Evidence: `McpException` XML docs in ModelContextProtocol.Core 2.4.1; `src/Pho.Web/Mcp/PhoTools.cs` `Guard`.
