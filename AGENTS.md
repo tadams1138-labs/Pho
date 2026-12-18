@@ -237,5 +237,3 @@ Work still to be done is listed in [`TODO.md`](TODO.md), with each item's detail
 `TODO/<number>-<title>.md`. New feature ideas get the next number (highest + 1) and a
 detail file. When an item is fully implemented, describe the behavior in the spec,
 remove it from `TODO.md`, delete its detail file, and ask whether to renumber.
-
-## Lessons for shared skills
