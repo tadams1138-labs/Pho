@@ -8,6 +8,7 @@
     }
   },
   "enabledPlugins": {
-    "todo@tadams-plugins": true
+    "todo@tadams-plugins": true,
+    "dotnet-mcp@tadams-plugins": true
   }
 }
