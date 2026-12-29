@@ -31,6 +31,7 @@ Feature: F6 — Undo and redo configuration changes
       | disable the stub "Health"                               |
       | move the stub "Health" into "Archive"                   |
       | add a group "Disputes" inside "Payments"                |
+      | rename the group "Archive" to "Old"                     |
       | move the group "Refunds" to the top level               |
       | delete the group "Archive"                              |
 
@@ -71,3 +72,13 @@ Feature: F6 — Undo and redo configuration changes
     Then redo is offered
     When I disable the stub "Charge"
     Then redo is not offered
+
+  Scenario: Undo cannot reach past the history retention window
+    Changes older than the configuration-history retention window (one year by default) are
+    removed, so undo stops at the state the configuration was in when the window began.
+
+    Given a stub "Ancient" answering GET /ancient was created more than a year ago
+    And a stub "Recent" answering GET /recent was created today
+    When I undo as far as possible
+    Then the stub tree does not show "Recent"
+    And the stub tree shows "Ancient"

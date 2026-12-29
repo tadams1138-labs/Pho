@@ -1,12 +1,15 @@
 @page "/received"
 @rendermode InteractiveServer
 @inject IReceivedRequestLog Log
+@inject StubService Stubs
+
+<PageTitle>Received requests — Pho</PageTitle>
 
 <h1>Received requests</h1>
 
 <div class="toolbar">
-    <input type="text" placeholder="Method (e.g. GET)" @bind="_method" @bind:event="oninput" />
-    <input type="text" placeholder="Path contains…" @bind="_pathFilter" @bind:event="oninput" />
+    <input type="text" placeholder="Method (e.g. GET)" aria-label="Method filter" @bind="_method" @bind:event="oninput" />
+    <input type="text" placeholder="Path contains…" aria-label="Path filter" @bind="_pathFilter" @bind:event="oninput" />
     <button @onclick="ApplyFilterAsync">Filter</button>
     <label>Page size
         <select @bind="_pageSize" @bind:after="ResetToFirstPageAsync">
@@ -19,17 +22,15 @@
     <button @onclick="ClearAsync">Clear log</button>
 </div>
 
+@* One live region, always present, whose text changes: announced on every filter, page or clear. *@
+<p role="status" aria-live="polite">@Summary</p>
+
 @if (_result is null)
 {
     <p>Loading…</p>
 }
-else if (_result.TotalCount == 0)
+else if (_result.TotalCount > 0)
 {
-    <p>No received requests.</p>
-}
-else
-{
-    <p>@_result.TotalCount total — page @_result.Page of @TotalPages</p>
     <table>
         <thead>
             <tr><th>Received (UTC)</th><th>Method</th><th>Path</th><th>Outcome</th><th>Status</th><th></th></tr>
@@ -43,13 +44,23 @@ else
                     <td>@r.Path</td>
                     <td>@Describe(r)</td>
                     <td>@r.ResponseStatus</td>
-                    <td><button @onclick="() => Toggle(r.Id)">@(_expanded == r.Id ? "Hide" : "Details")</button></td>
+                    <td><button aria-expanded="@(_expanded == r.Id ? "true" : "false")" @onclick="() => Toggle(r.Id)">@(_expanded == r.Id ? "Hide" : "Details")</button></td>
                 </tr>
                 @if (_expanded == r.Id)
                 {
                     <tr>
                         <td colspan="6">
                             <div class="detail">
+                                @if (r.MatchedStubIds.Count > 0)
+                                {
+                                    <strong>Matched stubs:</strong>
+                                    <ul class="matched-stubs">
+                                        @foreach (var m in Matched(r))
+                                        {
+                                            <li>@m.Name</li>
+                                        }
+                                    </ul>
+                                }
                                 <strong>Query:</strong> <code>@(string.IsNullOrEmpty(r.Query) ? "(none)" : r.Query)</code>
                                 <strong>Headers:</strong>
                                 <ul>
@@ -80,6 +91,12 @@ else
     private int _pageSize = 20;
     private int _page = 1;
     private Guid? _expanded;
+    private IReadOnlyList<Stub> _stubs = Array.Empty<Stub>();
+
+    private string Summary
+        => _result is null ? ""
+            : _result.TotalCount == 0 ? "No received requests."
+            : $"{_result.TotalCount} total — page {_result.Page} of {TotalPages}";
 
     private int TotalPages => _result is null || _result.TotalCount == 0
         ? 1
@@ -94,6 +111,7 @@ else
             string.IsNullOrWhiteSpace(_pathFilter) ? null : _pathFilter.Trim(),
             _page,
             _pageSize);
+        _stubs = await Stubs.ListAsync();
     }
 
     private async Task ApplyFilterAsync()
@@ -131,9 +149,11 @@ else
 
     private void Toggle(Guid id) => _expanded = _expanded == id ? null : id;
 
-    private static string Describe(ReceivedRequest r) => r.Outcome switch
+    private IReadOnlyList<MatchedStub> Matched(ReceivedRequest r) => MatchedStubNames.Resolve(r.MatchedStubIds, _stubs);
+
+    private string Describe(ReceivedRequest r) => r.Outcome switch
     {
-        MatchOutcome.MatchedOne => "matched",
+        MatchOutcome.MatchedOne => $"matched: {Matched(r).FirstOrDefault()?.Name}",
         MatchOutcome.Ambiguous => $"AMBIGUOUS ({r.MatchedStubIds.Count} stubs)",
         _ => "no match"
     };

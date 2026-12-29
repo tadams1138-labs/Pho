@@ -19,7 +19,7 @@ public class McpEndpointTests
     private static readonly string[] ExpectedTools =
     {
         "list_tree", "get_stub", "create_stub", "update_stub", "duplicate_stub", "set_enabled",
-        "delete_items", "move_items", "add_group",
+        "delete_items", "move_items", "add_group", "rename_group",
         "get_history", "undo", "redo",
         "list_received_requests", "get_received_request", "clear_received_requests",
         "export_configuration", "import_configuration",

@@ -58,7 +58,7 @@ public sealed class EfConfigHistoryStore : IConfigHistoryStore
         await _context.SaveChangesAsync();
     }
 
-    public async Task AppendRevisionAsync(int sequence, string summary, ConfigSnapshot snapshot)
+    public async Task AppendRevisionAsync(int sequence, string summary, ConfigSnapshot snapshot, DateTimeOffset createdAt)
     {
         var json = JsonSerializer.Serialize(snapshot, PhoDbContext.JsonOptions);
         _context.ConfigRevisions.Add(new ConfigRevisionRecord
@@ -66,7 +66,7 @@ public sealed class EfConfigHistoryStore : IConfigHistoryStore
             Sequence = sequence,
             Summary = summary,
             StateJson = json,
-            CreatedAt = DateTime.UtcNow
+            CreatedAt = createdAt.UtcDateTime
         });
         await _context.SaveChangesAsync();
     }
@@ -74,6 +74,11 @@ public sealed class EfConfigHistoryStore : IConfigHistoryStore
     public async Task TruncateAfterAsync(int sequence)
     {
         await _context.ConfigRevisions.Where(r => r.Sequence > sequence).ExecuteDeleteAsync();
+    }
+
+    public async Task DeleteRevisionsBeforeAsync(int sequence)
+    {
+        await _context.ConfigRevisions.Where(r => r.Sequence < sequence).ExecuteDeleteAsync();
     }
 
     public async Task<IReadOnlyList<ConfigRevisionInfo>> ListRevisionsAsync()

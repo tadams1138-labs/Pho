@@ -30,7 +30,7 @@ public sealed class ReceivedSteps(Screens ui, MockSteps mock)
     }
 
     private static string Outcome(string shown)
-        => shown == "matched" ? "one stub"
+        => shown.StartsWith("matched") ? "one stub"
             : shown == "no match" ? "no stub"
             : shown.StartsWith("AMBIGUOUS") ? "several stubs"
             : shown;

@@ -26,6 +26,7 @@ public sealed class AgentSteps(PhoApp app, Configuration config)
         ["delete stubs and groups"] = "delete_items",
         ["move stubs and groups"] = "move_items",
         ["add a group"] = "add_group",
+        ["rename a group"] = "rename_group",
         ["read the configuration history"] = "get_history",
         ["undo"] = "undo",
         ["redo"] = "redo",
@@ -217,6 +218,11 @@ public sealed class AgentSteps(PhoApp app, Configuration config)
 
     [Then("the agent sees that no stub matched")]
     public void SeesNoMatch() => _receivedRequest.GetProperty("outcome").GetString().Should().Be(nameof(MatchOutcome.NoMatch));
+
+    [Then("""^the agent sees the matched stubs "([^"]*)" and "([^"]*)"$""")]
+    public void SeesMatchedStubs(string first, string second)
+        => _receivedRequest.GetProperty("matchedStubs").EnumerateArray()
+            .Select(s => s.GetProperty("name").GetString()).Should().BeEquivalentTo(first, second);
 
     [Then("no received requests are recorded")]
     public async Task NoneRecorded()

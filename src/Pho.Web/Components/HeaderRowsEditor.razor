@@ -13,15 +13,15 @@
         {
             <tr @key="row">
                 <td>
-                    <input type="text" value="@row.Name" placeholder="Content-Type"
+                    <input type="text" value="@row.Name" placeholder="Content-Type" aria-label="Response header name"
                            @oninput="e => SetAsync(() => row.Name = e.Value?.ToString() ?? string.Empty)" />
                 </td>
                 <td>
-                    <input type="text" value="@row.Value" placeholder="application/json"
+                    <input type="text" value="@row.Value" placeholder="application/json" aria-label="Response header value"
                            @oninput="e => SetAsync(() => row.Value = e.Value?.ToString() ?? string.Empty)" />
                 </td>
                 <td>
-                    <button type="button" @onclick="() => SetAsync(() => Rows.Remove(row))">Remove</button>
+                    <button type="button" aria-label="Remove response header @row.Name" @onclick="() => SetAsync(() => Rows.Remove(row))">Remove</button>
                 </td>
             </tr>
         }

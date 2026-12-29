@@ -87,6 +87,13 @@ public sealed class PhoTools
         [Description("The parent group; omit for the top level.")] Guid? parentGroupId = null)
         => Guard(async () => GroupView.From(await _commands.AddGroupAsync(name, parentGroupId)));
 
+    [McpServerTool(Name = "rename_group")]
+    [Description("Renames a group. Renaming to the name it already has changes nothing.")]
+    public Task<GroupView> RenameGroupAsync(
+        [Description("The group to rename.")] Guid groupId,
+        [Description("The new name.")] string name)
+        => Guard(async () => GroupView.From(await _commands.RenameGroupAsync(groupId, name)));
+
     // ---- history -------------------------------------------------------------------------------
 
     [McpServerTool(Name = "get_history", ReadOnly = true)]
@@ -130,7 +137,7 @@ public sealed class PhoTools
 
     [McpServerTool(Name = "get_received_request", ReadOnly = true)]
     [Description("Gets one received request in full: time, method, path, query, every header, the whole " +
-                 "body, the match outcome, the matched stub ids and the status returned.")]
+                 "body, the match outcome, the matched stubs (id and name) and the status returned.")]
     public Task<ReceivedRequestView> GetReceivedRequestAsync([Description("The received request's id.")] Guid id)
         => Guard(() => _views.ReceivedRequestAsync(id));
 

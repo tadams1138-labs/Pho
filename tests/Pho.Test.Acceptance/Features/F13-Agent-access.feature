@@ -19,6 +19,7 @@ Feature: F13 — Agent access
       | delete stubs and groups                    |
       | move stubs and groups                      |
       | add a group                                |
+      | rename a group                             |
       | read the configuration history             |
       | undo                                       |
       | redo                                       |
@@ -89,6 +90,15 @@ Feature: F13 — Agent access
     And the agent sees the header "X-Trace" with value "abc-123"
     And the agent sees the body "{"sku":"A1"}"
     And the agent sees that no stub matched
+
+  Scenario: An agent sees which stubs a received request matched
+    Given these stubs:
+      | name      | method | path     | match    | status |
+      | Order one | GET    | /items/1 | EXACT    | 200    |
+      | Any item  | GET    | /items/* | WILDCARD | 200    |
+    When a client sends GET /items/1
+    And the agent reads the newest received request
+    Then the agent sees the matched stubs "Order one" and "Any item"
 
   Scenario Outline: Invalid input from an agent is refused with a reason and changes nothing
     Given I note the configuration

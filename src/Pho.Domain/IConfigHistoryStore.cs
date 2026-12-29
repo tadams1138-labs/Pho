@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Threading.Tasks;
 
@@ -6,7 +7,8 @@ namespace Pho.Domain;
 /// <summary>
 /// Storage for configuration history: the current position, the ability to capture/restore the
 /// whole configuration, and append/read/truncate revision snapshots by sequence number.
-/// Revisions are numbered contiguously; sequence 0 is the empty baseline (never stored).
+/// Revisions are numbered contiguously; sequence 0 is the empty baseline (never stored). Retention
+/// (H-8) removes the oldest revisions, so the stored range may start above 1.
 /// </summary>
 public interface IConfigHistoryStore
 {
@@ -19,8 +21,13 @@ public interface IConfigHistoryStore
     /// <summary>Replaces the live configuration with the given snapshot.</summary>
     Task RestoreAsync(ConfigSnapshot snapshot);
 
-    Task AppendRevisionAsync(int sequence, string summary, ConfigSnapshot snapshot);
+    Task AppendRevisionAsync(int sequence, string summary, ConfigSnapshot snapshot, DateTimeOffset createdAt);
+
+    /// <summary>Removes the revisions after the given sequence (the redo revisions).</summary>
     Task TruncateAfterAsync(int sequence);
+
+    /// <summary>Removes the revisions before the given sequence (retention, H-8).</summary>
+    Task DeleteRevisionsBeforeAsync(int sequence);
 
     /// <summary>Every stored revision, oldest first, without its configuration.</summary>
     Task<IReadOnlyList<ConfigRevisionInfo>> ListRevisionsAsync();

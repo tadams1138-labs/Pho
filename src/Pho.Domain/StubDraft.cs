@@ -88,7 +88,8 @@ public sealed class StubDraft
     public string BodyMatchValue { get; set; } = "";
     public bool BodyIgnoreCase { get; set; }
 
-    public int Status { get; set; } = 200;
+    /// <summary>Null when the author cleared the field; refused on save (SPEC.md F1.5).</summary>
+    public int? Status { get; set; } = 200;
     public List<HeaderDraft> ResponseHeaders { get; init; } = new();
     public string Body { get; set; } = "";
 
@@ -204,7 +205,8 @@ public sealed class StubDraft
         else if (PathType == PathMatchType.Regex && !IsValidRegex(Path))
             errors.Add($"Path is not a valid regular expression: {Path}");
 
-        if (Status is < 100 or > 599) errors.Add("Response status must be a valid HTTP status code (100-599).");
+        if (Status is null) errors.Add("Response status is required.");
+        else if (Status is < 100 or > 599) errors.Add("Response status must be a valid HTTP status code (100-599).");
 
         foreach (var (rows, label) in new[] { (QueryParams, "Query parameter"), (RequestHeaders, "Header") })
         {
@@ -266,7 +268,7 @@ public sealed class StubDraft
 
     private ResponseDefinition ToResponse() => new()
     {
-        Status = Status,
+        Status = Status.GetValueOrDefault(),
         Headers = ResponseHeaders.Where(h => !h.IsBlank).Select(h => h.ToHeader()).ToList(),
         Body = Body
     };

@@ -11,6 +11,36 @@ Feature: F3 — Organize stubs into nested groups
       When I add a group "Refunds" inside "Payments"
       Then "Refunds" is shown inside "Payments"
 
+    Scenario: Rename a group
+      Given these groups:
+        | name     |
+        | Payments |
+      And I am on the stubs screen
+      When I rename the group "Payments" to "Billing"
+      Then the stub tree shows "Billing"
+      And the stub tree does not show "Payments"
+
+    Scenario: Renaming a group that was removed in the meantime is refused
+      Given these groups:
+        | name     |
+        | Payments |
+      And I am on the stubs screen
+      When the group "Payments" is deleted by someone else
+      And I rename the group "Payments" to "Billing"
+      Then the rename is refused
+      And the stub tree does not show "Payments"
+      And the stub tree does not show "Billing"
+
+    Scenario: A group name is stored without surrounding spaces and a blank name changes nothing
+      Given these groups:
+        | name     |
+        | Payments |
+      And I am on the stubs screen
+      When I rename the group "Payments" to "  Billing  "
+      Then the stub tree shows "Billing"
+      When I rename the group "Billing" to " "
+      Then the stub tree shows "Billing"
+
     Scenario: Delete an empty group
       Given these groups:
         | name     |
@@ -213,6 +243,92 @@ Feature: F3 — Organize stubs into nested groups
       And I drag "History" onto "Orders"
       Then "Refund" is shown inside "Orders"
       And "History" is shown inside "Orders"
+
+  Rule: Moving without dragging
+    Every move that dragging offers is also a toolbar action over the selection, for keyboard and
+    assistive-technology users and for browser agents that cannot drag.
+
+    Background:
+      Given these groups:
+        | name     |
+        | Payments |
+        | Orders   |
+      And these stubs:
+        | name    | path     | group    |
+        | Refund  | /refund  | Payments |
+        | Charge  | /charge  | Payments |
+        | History | /history |          |
+      And I am on the stubs screen
+      And the whole tree is expanded
+
+    Scenario: Move the selection into a group as one undoable change
+      When I select "Refund"
+      And I ctrl-click "History"
+      And I move the selection into "Orders"
+      Then "Refund" is shown inside "Orders"
+      And "History" is shown inside "Orders"
+      When I undo
+      Then "Refund" is shown inside "Payments"
+      And "History" is shown at the top level
+
+    Scenario: Move the selection to the top level
+      When I select "Charge"
+      And I move the selection to the top level
+      Then "Charge" is shown at the top level
+
+    Scenario: A move that would put a group inside itself moves nothing
+      When I select "Payments"
+      And I move the selection into "Payments"
+      Then the stub tree shows exactly:
+        | row      | level |
+        | Orders   | 0     |
+        | Payments | 0     |
+        | Charge   | 1     |
+        | Refund   | 1     |
+        | History  | 0     |
+      And no change has been recorded
+      And the screen announces "Nothing was moved: a group cannot go inside itself or a group within it."
+
+    Scenario: A move that changes nothing says so
+      When I select "Refund"
+      And I move the selection into "Payments"
+      Then the screen announces "Nothing was moved."
+
+    Scenario: Moving is offered only with a selection
+      Then the move action is not offered
+      When I select "Refund"
+      Then the move action is offered
+
+    Scenario: The stub open in the editor stays where it was moved when it is saved
+      When I select "Refund"
+      And I move the selection into "Orders"
+      And I set the path to "/refunds"
+      And I save the stub
+      Then "Refund" is shown inside "Orders"
+
+    Scenario: The stub open in the editor stays where it was dragged when it is saved
+      When I select "Refund"
+      And I drag "Refund" onto "Orders"
+      And I set the path to "/refunds"
+      And I save the stub
+      Then "Refund" is shown inside "Orders"
+
+    Scenario: A destination deleted meanwhile by someone else is refused, not acted on
+      When I select "Refund"
+      And I choose "Orders" as where to move the selection
+      And an agent deletes the group "Orders"
+      And I move the selection to the chosen destination
+      Then the screen says the move was refused
+      And "Refund" is shown inside "Payments"
+      And the destination for moving is the top level
+
+    Scenario: A chosen group that no longer exists is no longer offered as a destination
+      When I choose "Orders" as where to move the selection
+      And I select "Orders"
+      And I delete the selection
+      And I confirm the deletion
+      Then the destination for moving is the top level
+      And a new group would be added at the top level
 
   Rule: Selecting many rows and deleting them together
 

@@ -1,0 +1,12 @@
+@page "/help"
+@using Pho.Web.Help
+@inject NavigationManager Nav
+
+@* Static page: the built-in help (SPEC.md F15), rendered from the same Markdown that /llms.txt
+   serves. NavigationManager.BaseUri is the request's scheme, host and sub-path, so the agent
+   interface's full address shown here is right behind a reverse proxy too. *@
+<PageTitle>Help — Pho</PageTitle>
+
+<article class="help">
+    @((MarkupString)HelpDocument.Html(Nav.BaseUri))
+</article>

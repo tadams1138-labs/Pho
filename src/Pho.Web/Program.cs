@@ -1,9 +1,11 @@
 using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using Pho.Domain;
 using Pho.Infrastructure;
 using Pho.Web;
 using Pho.Web.Components;
+using Pho.Web.Help;
 using Pho.Web.Mcp;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -33,6 +35,11 @@ var retentionHours = builder.Configuration.GetValue<double?>("Pho:ReceivedReques
 builder.Services.AddSingleton(new ReceivedRequestRetention { Value = TimeSpan.FromHours(retentionHours) });
 builder.Services.AddScoped<IReceivedRequestLog, EfReceivedRequestLog>();
 builder.Services.AddScoped<IConfigPorter, EfConfigPorter>();
+
+// Configuration-history retention (SPEC.md H-8): revisions older than this are pruned on record.
+var historyRetentionDays = builder.Configuration.GetValue<double?>("Pho:ConfigHistoryRetentionDays") ?? 365;
+builder.Services.AddSingleton(new ConfigHistoryRetention { Value = TimeSpan.FromDays(historyRetentionDays) });
+builder.Services.TryAddSingleton(TimeProvider.System);
 
 builder.Services.AddScoped<StubService>();
 builder.Services.AddScoped<GroupService>();
@@ -117,6 +124,16 @@ app.MapGet("/export", async (IConfigPorter porter, HttpContext ctx) =>
     var json = await porter.ExportJsonAsync();
     ctx.Response.Headers.ContentDisposition = "attachment; filename=pho-mocks.json";
     return Results.Text(json, "application/json");
+});
+
+// The built-in help as Markdown for agents, at the conventional /llms.txt (SPEC.md F15). Mapped here,
+// on the admin surface after the sub-path handling, so it follows a reverse proxy's sub-path and is
+// never mock traffic. Same source as the Help page.
+app.MapGet("/llms.txt", (HttpContext ctx) =>
+{
+    // The text names this request's own address, which differs per proxy route: never cache it.
+    ctx.Response.Headers.CacheControl = "no-store";
+    return Results.Text(HelpDocument.Markdown(HelpDocument.BaseUrl(ctx.Request)), "text/markdown; charset=utf-8");
 });
 
 // Agent interface on the admin surface only, so it honours the sub-path and its traffic is never

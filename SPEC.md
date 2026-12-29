@@ -56,9 +56,11 @@ the same endpoint without editing test code.
 - A helper for HTTP Basic authentication credentials.
 - Light and dark themes.
 - Export of the whole mock configuration to a file, and import from such a file.
-- Persistent storage that survives restarts, and configurable retention of received requests.
+- Persistent storage that survives restarts, and configurable retention.
 - A single shared instance: one global set of stubs for everyone.
 - An agent interface through which AI agents do everything the admin interface offers (F13).
+- An admin interface that assistive technology and AI agents driving a browser can understand
+  and operate (F14), with built-in help that is also published for agents (F15).
 
 ### 2.2 Not in scope (candidates for later versions)
 
@@ -85,6 +87,8 @@ the same endpoint without editing test code.
 - **AI agent** — a non-human author working for a test author (for example a coding assistant).
   It connects to the agent interface and does what a test author does in the admin interface:
   sets up stubs for a test run, inspects what the system under test sent, tidies up afterwards.
+  An agent may also drive the admin interface itself through a browser, as the test author's
+  assistant (F14).
 - **System under test** — a non-human client: the application or test process whose HTTP
   requests Pho answers. It never authenticates and never configures anything; it simply sends
   requests to the mock-serving surface and receives responses.
@@ -272,7 +276,7 @@ Names and values are separate decisions and are answered differently.
 ### 5.8 Configuration history
 
 - **H-1** Every change to the configuration produces a new **configuration revision**: creating,
-  saving, duplicating, deleting, enabling, disabling or moving stubs; creating, moving or
+  saving, duplicating, deleting, enabling, disabling or moving stubs; creating, renaming, moving or
   deleting groups; and importing a file. Each revision records a sequence position,
   the time it was made, a human-readable **summary** of the change (for example "Deleted
   1 group and 3 stubs"), and the **complete configuration** after the change.
@@ -283,8 +287,8 @@ Names and values are separate decisions and are answered differently.
   corresponds to. Before any change has ever been made, the position is an implicit empty
   baseline (no stubs, no groups).
 - **H-4** **Undo** restores the configuration of the revision before the current one and moves
-  the position back; undoing the very first change restores the empty baseline. **Redo** restores
-  the next revision and moves the position forward.
+  the position back; undoing the very first change restores the empty baseline (within
+  retention, H-8). **Redo** restores the next revision and moves the position forward.
 - **H-5** Because every change is just a revision, every change is undoable and redoable in the
   same way, with no special handling per kind of change. In particular, undoing a cascading
   group delete restores the entire removed subtree — groups and stubs with their full
@@ -293,8 +297,9 @@ Names and values are separate decisions and are answered differently.
   the current position; those changes can no longer be redone.
 - **H-7** Restoring a revision reproduces it exactly, including stub identities, so a
   restored stub is the same stub, not a copy.
-- **H-8** Configuration history is kept indefinitely: no revision is ever removed
-  automatically, so undo can always reach back to the empty baseline.
+- **H-8** Revisions older than the configuration-history retention window (see 10) are removed
+  automatically, no later than the next configuration change; undo reaches back no further than
+  the configuration as it stood when the window began.
 - **H-9** There is no per-stub history and no way to revert one stub in isolation; only the
   whole-configuration undo and redo exist.
 - **H-10** History is separate from the received-request log: it records configuration, not
@@ -327,8 +332,8 @@ For each request:
     all but one, because stubs have no priority;
   - writes an error to the application log naming every matched stub (name and identity)
     together with the request's method and path; and
-  - flags the request as an ambiguous match in the received-requests view, with the number
-    of stubs it matched (see F5 and 8.5).
+  - flags the request as an ambiguous match in the received-requests view, identifying the
+    stubs it matched (see F5 and 8.5).
 - **M-9** Every request is recorded as a received request with its outcome and the status
   returned (see 5.7), regardless of outcome.
 - **M-10** Grouping has no influence on any of the above.
@@ -356,8 +361,8 @@ For each request:
   - the path match type is regular expression and the path does not compile — "Path is not a
     valid regular expression: ‹path›";
   - the status is outside 100–599 — "Response status must be a valid HTTP status code
-    (100-599)." (a status field that is cleared or does not hold a number keeps its previous
-    value, so it never counts as missing);
+    (100-599).";
+  - the status is missing (cleared, or not a number) — "Response status is required.";
   - a query-parameter or header rule row has a value but no name — "Query parameter rules need
     a name." / "Header rules need a name.";
   - a query-parameter or header REGEX rule does not compile — "Query parameter ‹name› is not a
@@ -422,11 +427,14 @@ For each request:
   defaults to the group of the last activated row). A blank name does nothing; the name is
   stored with surrounding spaces removed. The parent group is expanded so the new group is
   visible.
+- **F3.2 Rename.** A group can be renamed from the tree; the new name is stored with
+  surrounding spaces removed, a blank name changes nothing, and the rename is one undoable
+  change.
 - **F3.3 Nesting.** Groups nest to any depth and the tree shows the hierarchy. Any operation
   that would make a group its own ancestor is refused.
 - **F3.4 Placement of stubs.** A stub lives in one group or at the top level; stubs at the top
-  level appear at the root of the tree. Stubs are moved between groups by dragging (F3.5); the
-  editor has no group field.
+  level appear at the root of the tree. Stubs are moved between groups by dragging (F3.5) or with
+  **move selected** (F3.10); the editor has no group field.
 - **F3.5 Rearrange by dragging.** Dragging a stub or group onto a group row moves it into that
   group; dropping onto a stub row means "into the group holding that stub"; dropping onto the
   top-level drop area moves it to the root.
@@ -455,6 +463,18 @@ For each request:
   selected groups and the groups nested under them when something is selected (a selection of
   stubs only affects no groups).
 - **F3.9 Grouping does not affect matching** (G-4).
+- **F3.10 Move without dragging.** Everything dragging does can also be done without dragging:
+  the author selects rows, chooses a destination — the top level or any group — and uses **move
+  selected**. The whole selection moves under exactly the rules of F3.5 (illegal or no-op moves
+  are skipped, a moving group carries its contents, all of it is one undoable change, the target
+  group is expanded). If nothing can move, nothing is recorded and Pho says that nothing was
+  moved — and why, when the destination is one of the moving groups or inside one. A destination
+  group that no longer exists (deleted by anyone, undone or imported away) is no longer offered:
+  the choice returns to the top level, and a move to it made before the screen noticed is refused
+  with a message and changes nothing. The same holds for the "in" choice of a new group. Moving
+  the stub open in the editor, by either means, keeps the editor's unsaved edits, and saving
+  them leaves the stub where it was moved. The action is offered only while something is
+  selected.
 
 ### F4 — Match requests and serve responses
 
@@ -488,13 +508,14 @@ For each request:
   of the total pages, with previous and next navigation offered only where there is a page to
   go to. Changing the page size returns to the first page.
 - **F5.6 Summary per request.** Each listed request shows the time received (in UTC), method,
-  path, outcome — "matched", "no match", or an ambiguous-match flag with the number of
+  path, outcome — the matched stub, "no match", or an ambiguous-match flag with the number of
   stubs matched — and the status returned.
 - **F5.7 Full detail.** Opening a request shows it exactly as received: the query string (or an
   indication there was none), every header with its value, and the complete body (or an
   indication it was empty), together with the time received, the outcome and the status
-  returned. The view does not name the stub that answered a request, nor the stubs an
-  ambiguous request matched (the log and the 500 response body do, M-8).
+  returned. For a matched request the detail names the stub; for an ambiguous match it
+  identifies every stub that matched, so overlapping stubs can be found and fixed. A stub
+  is named as it is in the stub tree; one deleted since the request is shown as deleted.
 - **F5.8 Clear.** The author can clear the log; the view is then empty. Clearing is not part of
   configuration history and cannot be undone.
 - **F5.9** Verification is by inspection (D-1): a person in this view, or an agent through the
@@ -509,7 +530,7 @@ For each request:
 - **F6.3 Cascade.** Undoing a cascading group delete restores the whole deleted subtree in one
   step (H-5).
 - **F6.4 New change clears redo** (H-6).
-- **F6.5 Unbounded depth** (H-8): undo can always reach back to the empty configuration.
+- **F6.5 Bounded by retention** (H-8).
 - **F6.6 Availability.** Undo is offered only while there is something to undo, and redo only
   while there is something to redo.
 - **F6.7** Undo and redo are global: they act on the shared configuration, whoever made the
@@ -646,15 +667,14 @@ AI agents connect to Pho and do everything a test author can do in the admin int
   - enable or disable stubs, delete stubs and groups, and move stubs and groups into a group or
     to the top level — several at once, where naming a group covers everything inside it, at any
     depth;
-  - add a group at the top level or inside another group;
+  - add a group at the top level or inside another group, and rename a group;
   - read the configuration history, undo and redo (F13.7);
   - list, read and clear received requests (F13.8);
   - export the configuration and import a file, replacing everything or merging (F7);
   - format and validate a JSON or XML body (F8) and build the header rule that matches HTTP Basic
     credentials (F12).
   Purely visual features — themes, keyboard navigation of the tree, spell-check hints — have no
-  agent counterpart. Renaming a group is not offered, because the admin interface does not offer
-  it either.
+  agent counterpart.
 - **F13.4 Same behavior as the admin interface.** Every change an agent makes is validated
   exactly as the admin interface validates it, a stub saved without a name is named after its
   method and path (F1.4), and the change is recorded as one configuration revision with the same
@@ -672,7 +692,7 @@ AI agents connect to Pho and do everything a test author can do in the admin int
   available. Undo and redo tell the agent the history afterwards.
 - **F13.8 Received requests.** An agent can list received requests newest first, filtered by
   method and by URL-path substring, in pages of up to 200; read one in full — time received,
-  method, path, query, every header, the whole body, the match outcome, the identities of the
+  method, path, query, every header, the whole body, the match outcome, the identities and names of the
   matched stubs and the status returned; and clear the log (F5.8).
 - **F13.9 Context.** Besides acting, an agent can load read-only views as context: the stub
   tree, one stub, one received request, the history and the export document.
@@ -681,6 +701,57 @@ AI agents connect to Pho and do everything a test author can do in the admin int
   when reopened). Saving a stub that an agent changed in the meantime replaces the agent's version;
   both saves are in history, so either can be got back with undo.
 
+### F14 — Operable by assistive technology and agents
+
+The admin interface can be understood and operated without seeing it: through a screen reader,
+from the keyboard, or by an AI agent driving a web browser for a test author. Such agents read
+the page as structure and text, so the same qualities serve both.
+
+- **F14.1 Every control has a name.** Every field has a label that says what it holds, and every
+  button and link has a name that says what it does — including controls shown only as a symbol
+  and controls repeated on every row (for example, which rule a remove action removes).
+- **F14.2 The tree describes itself.** The stub tree presents itself as a tree, named as such:
+  each row states its nesting level, whether it is selected and, for a group with contents,
+  whether it is expanded; the tree states which row the keyboard is on (F11).
+- **F14.3 Outcomes are text, and are announced.** Nothing is conveyed by color or symbol alone:
+  saved or unsaved state, validation messages, a disabled stub, an ambiguous match and the
+  availability of undo and redo are all stated in words. Because actions take effect without a
+  page reload (L-1), the stubs screen keeps a status message describing the outcome of the latest
+  action — saved, not saved with how many problems to fix, duplicated, deleted, moved or that
+  nothing was moved (with the reason when there is one) or the move was refused, enabled or
+  disabled, group added, undone or redone, imported, reverted — and assistive technology announces it when it changes, including when the
+  same outcome happens twice in a row. Opening another stub clears the previous outcome.
+  Validation messages and import errors are read out as soon as they appear (a failed import is
+  announced once, by its error); format and validate verdicts (F8) are announced; the
+  received-requests count is announced when it changes.
+- **F14.4 Nothing needs dragging.** Every action available by drag-and-drop has an equivalent
+  that needs no dragging (F3.10).
+- **F14.5 Each view says where it is.** Each screen has its own page title and main heading
+  naming the view; while a stub is open, the title names it by its saved name ("Edit stub 'Get
+  user' — Pho", unchanged while the name is being edited), or "New stub — Pho". The product name in the header is branding, not the page's heading.
+- **F14.6 Nothing hidden.** No page carries text addressed to AI agents, or to anyone, that the
+  person using the page cannot see — no hidden or off-screen text, no comments and no metadata
+  with instructions. Guidance for agents is the visible help (F15), which a person can read too.
+
+### F15 — Built-in help
+
+- **F15.1 A help screen.** The admin interface has a **Help** screen, linked from the header of
+  every screen.
+- **F15.2 What it explains.** What the screens cannot show on their own: what Pho is, the admin
+  interface versus the mock-serving surface, stubs and groups, how a request is matched (method,
+  path types, query, header and body rules, the value rules), case sensitivity of names and
+  values, that **stubs have no priority and two enabled matches are an error**, that undo and redo
+  act on the whole configuration, what the received-requests screen records and shows, the
+  export and import modes, and the agent interface.
+- **F15.3 Published for agents.** The same help is published as plain text in Markdown at the
+  well-known address AI agents look for by convention, on the admin interface (never on the
+  mock-serving surface) and under its sub-path behind a reverse proxy (9.2). The help screen and
+  the published text come from one source, so they cannot differ.
+- **F15.4 Pointer to the agent interface.** The help says that the agent interface (F13) exists
+  and what it offers, so that an agent driving the browser can suggest connecting it for bulk or
+  scripted work. It gives the agent interface's address relative to the admin interface's
+  address, and the full address as reached by the current visitor, sub-path included.
+
 ## 8. Screens, layout and navigation
 
 ### 8.1 Overall
@@ -688,8 +759,9 @@ AI agents connect to Pho and do everything a test author can do in the admin int
 - **L-1** The admin interface is used in a web browser and behaves as a single interactive
   application: actions take effect without full page reloads.
 - **L-2** A header shows the product name ("Pho — Mock Web Service"), navigation between the
-  two screens — **Stubs** (the starting screen) and **Received requests** — and the theme
-  control (light, dark, follow system).
+  two screens — **Stubs** (the starting screen) and **Received requests** — a link to the
+  **Help** screen (F15), and the theme control (light, dark, follow system). Each screen sets its
+  own title and main heading (F14.5).
 
 ### 8.2 Stubs screen — toolbars
 
@@ -701,8 +773,10 @@ From top to bottom:
   shown here.
 - **L-4 Authoring toolbar.** New stub; a new-group name box with its "in" chooser (top level
   or any group) and an add-group action; delete selected (showing how many rows are selected,
-  offered only with a selection); enable and disable (each showing how many stubs it would
-  change, F2.6); undo and redo (F6.6).
+  offered only with a selection); a "move selected to" chooser (top level or any group) with its
+  move-selected action (F3.10, offered only with a selection); enable and disable (each showing
+  how many stubs it would change, F2.6); undo and redo (F6.6). Beneath the page heading, above the
+  toolbars, the status message of F14.3.
 - **L-5 Prompts.** The delete confirmation (F3.6) and the unsaved-changes prompt (F1.11) appear
   as bars above the workspace.
 
@@ -729,7 +803,8 @@ From top to bottom:
 - **L-11 Drag and drop** as in F3.5, with the hovered drop target highlighted and a top-level
   drop area ("Drop here to move to the top level") beneath the rows.
 - **L-12** Expand all and collapse all sit above the tree (F3.8), with a short hint explaining
-  the click, keyboard and drag interactions.
+  the click, keyboard and drag interactions and pointing to move selected as the alternative to
+  dragging.
 - **L-13 States.** Loading; **empty** — no groups or stubs yet, with a prompt to create the
   first one; populated.
 
@@ -737,7 +812,7 @@ From top to bottom:
 
 - **L-14** The editor is a panel beside the tree, not a separate page. It shows exactly when one
   stub is selected (or a new stub is being created). With several rows selected the pane says
-  how many and suggests deleting them together, dragging them into a group, or selecting one
+  how many and suggests deleting them together, moving them into a group, or selecting one
   stub; with nothing selected it invites selecting or creating a stub.
 - **L-15 Header.** The stub's name ("New stub" for an unsaved one), a status — unsaved changes,
   not saved yet, or saved — and the actions **save** (offered for a new stub or when there are
@@ -776,7 +851,7 @@ From top to bottom:
 - **L-26 List.** As in F5.2–F5.6, with each row offering a details toggle that expands the full
   request detail (F5.7) beneath the row; one request's detail is open at a time.
 - **L-27 Ambiguous matches are flagged** prominently as errors, with the number of stubs
-  matched.
+  matched and, in the detail, which stubs they are.
 - **L-28 States.** Loading; empty ("No received requests."); populated.
 
 ### 8.6 Export and import flow
@@ -796,6 +871,12 @@ From top to bottom:
 - **L-33** The theme follows the system preference unless an explicit choice is stored; the
   stored choice overrides the preference and is applied before the first paint; returning to
   "follow system" forgets the stored choice.
+
+### 8.8 Help screen
+
+- **L-34** The help screen shows the built-in help (F15) as formatted text with headings, under
+  the same header as every screen. Its links lead to the other screens and to the published copy
+  of the help, relative to wherever the admin interface is served (N-5).
 
 ## 9. The two surfaces and hosting behind a reverse proxy
 
@@ -841,6 +922,7 @@ configuration at all:
 | Admin sub-path | none (served at the host root) | The prefix under which a reverse proxy serves the admin interface (N-6). |
 | Storage location | a local default | Where the persistent configuration, history and log are kept. |
 | Received-request retention | 1 day | Received requests older than this are removed automatically. |
+| Configuration-history retention | 1 year | Revisions older than this are removed automatically; bounds undo depth. |
 
 ## 11. Quality requirements
 
@@ -857,10 +939,11 @@ configuration at all:
 
 ### 11.2 Retention
 
-- **Y-5** The received-request log is bounded by its retention setting rather than growing
-  without limit. Configuration history is not pruned (H-8).
+- **Y-5** The received-request log and the configuration history are bounded by their retention
+  settings rather than growing without limit.
 - **Y-6** Pruning is automatic and age-based. Received requests past the window are removed no
-  later than the next time a request is recorded.
+  later than the next time a request is recorded; revisions past the window are removed no later
+  than the next configuration change, and undo depth is limited to what remains.
 
 ### 11.3 Concurrency and consistency
 
@@ -928,6 +1011,10 @@ configuration at all:
 - **Admin interface** — the browser-based interface in which test authors manage stubs, groups,
   history, backups and received requests.
 - **System under test** — the software being tested, whose requests Pho answers.
+- **Help** — the built-in explanation of Pho (F15), shown as a screen and published as text for
+  AI agents.
+- **Live status message** — the text on the stubs screen that states the outcome of the latest
+  action and is announced by assistive technology (F14.3).
 - **Export / import** — writing the whole configuration to a file, and restoring it from one.
 - **Single shared instance** — one global configuration per running Pho, with no per-session
   isolation.

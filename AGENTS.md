@@ -35,7 +35,7 @@ behavior. It is split into three layers; put each fact in the right one.
 .NET 10 (`net10.0`) · ASP.NET Core (hosts the mock-serving surface and in-process authoring
 services) · Blazor Web App, Interactive Server render mode · EF Core + SQLite · Dockerfile + Docker
 Compose · agent interface: official C# MCP SDK `ModelContextProtocol.AspNetCore` 2.4.x (Streamable
-HTTP) · tests: xUnit + FluentAssertions **7.x (never 8.0.0+)**, Reqnroll (xUnit) for Gherkin,
+HTTP) · Markdig 1.6.0 (renders the built-in help) · tests: xUnit + FluentAssertions **7.x (never 8.0.0+)**, Reqnroll (xUnit) for Gherkin,
 bUnit for UI scenarios, the `ModelContextProtocol` client for agent scenarios, `Microsoft.AspNetCore.Mvc.Testing` (`WebApplicationFactory<Program>`) for
 hosted-app tests. A future authentication candidate is Active Directory in front of the admin UI
 (not v1).
@@ -57,6 +57,7 @@ src/
   Pho.Domain/          entities + pure logic (matching, history, tree rules, drafts); no external deps
   Pho.Infrastructure/  EF Core DbContext (SQLite), repositories, porter, history store, retention pruning
   Pho.Web/             ASP.NET Core host: Blazor UI + mock-serving middleware + in-process app services
+    Help/              built-in help: help.md (embedded resource, the one source) + HelpDocument
     Mcp/               agent interface: PhoTools (tools), PhoResources (resources), PhoViews (read
                        models), StubInput (tool input), McpJson + AddPhoMcp (registration)
 tests/
@@ -77,10 +78,14 @@ stub = `Stub`; matching rules = `RequestMatcher` (method `HttpMethodMatch`, path
 `ConfigRevision` (stored as `ConfigRevisionRecord`: Sequence, CreatedAt, Summary, StateJson; current
 position in the single-row `HistoryState`); resolution = `MockResolver`/`MockServer`; configuration change (one action = one revision, shared by
 UI and agent interface) = `ConfigurationCommands` (refusal = `CommandRejectedException`); history
-list = `ConfigHistory`/`ConfigRevisionInfo`; agent interface = `Pho.Web.Mcp`; editor draft =
+list = `ConfigHistory`/`ConfigRevisionInfo`; history retention = `ConfigHistoryRetention`, undo floor = `HistoryFloor`; agent interface = `Pho.Web.Mcp`; editor draft =
 `StubDraft`; tree = `GroupTree`, `TreeFlattener`, `TreeRow`, `TreeSelection`, `TreeDeletion`,
-`TreeMoveRules`, `TreeExpansion`, `TreeStubSelection`; Basic helper = `BasicAuth`; body helpers =
-`BodyFormatter`; import modes = `ImportMode.ReplaceAll/Merge`.
+`TreeMoveRules`, `TreeExpansion`, `TreeStubSelection`; group rename = `ConfigurationCommands.RenameGroupAsync` + inline form in `GroupTreeView` (`GroupRename` event); matched stubs of a received request = `MatchedStubNames.Resolve` -> `MatchedStub(Id, Name)` (looked up from current stubs at display time via `StubLabel.For`; a deleted stub shows as `deleted stub <id>`; nothing stored, no schema change; the UI summary shows `matched: <name>`, the detail lists them, MCP `get_received_request` adds `matchedStubs`); Basic helper = `BasicAuth`; body helpers =
+`BodyFormatter`; import modes = `ImportMode.ReplaceAll/Merge`; built-in help = `HelpDocument`
+(`Help/help.md`, page `Components/Pages/Help.razor`, endpoint `/llms.txt`); live status message =
+`_status` in `Stubs.razor` (`role="status"`); move without dragging = `Stubs.MoveSelectionAsync`
+(shares `MoveAsync` with the drop handler); accessibility checks = `Accessibility` (acceptance
+`Support/`).
 
 ## Development process and coding standards
 
@@ -102,13 +107,25 @@ list = `ConfigHistory`/`ConfigRevisionInfo`; agent interface = `Pho.Web.Mcp`; ed
   to run gap scenarios and watch them fail. Remove the tag when the gap is closed.
   Gaps should also become TODO items, with the requirement removed from the spec (and the scenario
   from the feature file) until implemented; the TODO detail file keeps the text to restore.
+- **No hidden agent-directed text (SPEC.md F14.6).** Never put text aimed at AI agents (or
+  anyone) where the person using the page cannot see it: no hidden/`aria-hidden`/off-screen
+  elements with words, no instructions in HTML comments (Razor `@* *@` comments are fine: they are
+  not rendered), no `<meta>` beyond charset and viewport. Agents treat hidden instructions as
+  likely prompt injection; guidance for agents goes in the visible help (`Help/help.md`).
+  `aria-hidden` is only for decorative symbols (e.g. the folder glyph). Enforced by the F14
+  scenario "No served page carries text the person cannot see".
+- **Accessible markup (SPEC.md F14).** Every input/select/textarea gets a wrapping `<label>` or an
+  `aria-label`; every button a visible text or `aria-label` (icon-only and per-row buttons say
+  what they act on, e.g. "Remove header rule Authorization"). New controls must pass
+  `Accessibility.UnnamedControls`, which the F14 scenarios run over the stubs screen with the
+  editor open, the received-requests view with details open, and every served page.
 - Each acceptance scenario gets its own app instance and in-memory SQLite database; setup steps go
   through Pho's own services so history/undo behave as for a user. The "default addresses"
   scenario binds the real ports 8931/8932, so it fails if a local Pho is already running.
 
 ## Architecture and technical decisions
 
-- **Two ports.** Admin UI on **8931** (Blazor UI, `/export`, `/health`, static assets); mock-serving
+- **Two ports.** Admin UI on **8931** (Blazor UI incl. `/help`, `/export`, `/llms.txt`, `/health`, `/mcp`, static assets); mock-serving
   surface on **8932**. Configurable via `Pho:AdminPort` / `Pho:MockPort` (env `Pho__AdminPort` /
   `Pho__MockPort`). Kestrel `ListenAnyIP` on both (skipped in the `Testing` environment, where
   TestServer has no sockets).
@@ -125,7 +142,7 @@ list = `ConfigHistory`/`ConfigRevisionInfo`; agent interface = `Pho.Web.Mcp`; ed
   once with the summary, so one action is one revision and the UI and the agent interface record
   identical summaries. A refusal is a `CommandRejectedException` whose `Errors` are the editor's
   messages; nothing is changed or recorded. Only the mock-serving surface, the `/export` download,
-  `/health` and the agent interface `/mcp` are HTTP. Body format/validate, spell-check (browser
+  `/health`, `/llms.txt` and the agent interface `/mcp` are HTTP. Body format/validate, spell-check (browser
   `spellcheck="true"`) and theme are client-side concerns in the UI.
 - **Agent interface (SPEC.md F13).** `ModelContextProtocol.AspNetCore`: `AddPhoMcp()` registers
   `AddMcpServer().WithHttpTransport().WithTools<PhoTools>(McpJson.Options).WithResources<PhoResources>()`;
@@ -136,15 +153,17 @@ list = `ConfigHistory`/`ConfigRevisionInfo`; agent interface = `Pho.Web.Mcp`; ed
   request scope. JSON is camelCase with enum names (`McpJson.Options`, based on
   `McpJsonUtilities.DefaultOptions`).
   - Tools: `list_tree`, `get_stub`, `create_stub`, `update_stub` (whole-definition replace),
-    `duplicate_stub`, `set_enabled`, `delete_items`, `move_items`, `add_group`, `get_history`,
+    `duplicate_stub`, `set_enabled`, `delete_items`, `move_items`, `add_group`, `rename_group`, `get_history`,
     `undo`, `redo`, `list_received_requests` (pageSize 1-200), `get_received_request`,
     `clear_received_requests`, `export_configuration`, `import_configuration` (`ReplaceAll`/`Merge`),
-    `format_body` (`Json`/`Xml`), `basic_auth_rule`. No `rename_group` until the UI offers renaming
-    (TODO "Rename a group from the stubs screen").
+    `format_body` (`Json`/`Xml`), `basic_auth_rule`.
   - Stub shape: `StubInput` (in) / `StubView` (out, plus `id`) mirror the editor's fields (`method`,
     `pathType`, `path`, `queryParams`/`requestHeaders` rules `{name,type,value,ignoreCase}`,
     `bodyRule`, `status`, `responseHeaders`, `responseBody`), so `get_stub` output can be edited
     and sent back to `update_stub`. Input becomes a `StubDraft`, so validation is the editor's.
+    `StubDraft.Status` is `int?` (null = cleared in the editor, refused as "Response status is
+    required."); `StubInput.Status` stays a non-nullable `int` defaulting to 200, so an agent that
+    omits `status` gets 200.
   - Errors: `CommandRejectedException` and unknown ids become `McpException`, which the SDK returns
     as a tool result with `isError: true` and the message.
   - Resources: `pho://tree`, `pho://history`, `pho://export`, templates `pho://stubs/{id}`,
@@ -160,22 +179,112 @@ list = `ConfigHistory`/`ConfigRevisionInfo`; agent interface = `Pho.Web.Mcp`; ed
   undo atomic. Logically a full snapshot per revision; any retained revision must restore exactly.
   Current implementation stores full JSON snapshots; sequence 0 is the implicit empty baseline
   (never stored); restore deletes and re-inserts all stubs and groups preserving ids.
+- **History retention (SPEC.md H-8).** `ConfigHistoryService` takes `ConfigHistoryRetention`
+  (from `Pho:ConfigHistoryRetentionDays`) and a `TimeProvider` (`TimeProvider.System`, registered
+  with `TryAddSingleton`; tests substitute a shifted clock). Revisions are stamped with the clock's
+  time (`AppendRevisionAsync(..., createdAt)`). The undo floor is `HistoryFloor.Of(revisions,
+  current, cutoff)`: the newer of (a) the newest revision at or before the current one whose
+  `CreatedAt` is older than `now - window` (its snapshot is the configuration when the window
+  began, so the changes inside the window stay undoable) and (b) the oldest stored revision once
+  revision 1 is gone; capped at the current sequence, 0 = empty baseline. It is derived from the
+  stored revisions, so there is no extra column and existing databases work unchanged (EnsureCreated
+  never alters an existing schema). `RecordAsync` prunes physically (`DeleteRevisionsBeforeAsync(floor)`)
+  after appending, so the current revision and its redo revisions are never removed. `CanUndo` is
+  `current > floor`; `ListAsync` (UI and `get_history`) lists revisions from the floor on.
+  `ConfigHistoryRetention.Value` must be positive (a zero or negative setting fails start-up); a
+  window longer than the representable past clamps the cutoff to `DateTimeOffset.MinValue`.
+  `UndoAsync` returns false and changes nothing if the revision to restore is missing; only
+  sequence 0 means the empty baseline.
 - **Persistence.** EF Core + SQLite; schema created by `Database.EnsureCreated()` at start-up (not in
   `Testing`), no migrations. Stub `Request`/`Response` and received-request headers/matched ids are
   JSON columns via value converters. Matching runs in memory after loading all stubs per mock request
   (`EfStubStore.GetAll`).
 - **Configuration keys.** `ConnectionStrings:Pho` (default `Data Source=pho.db`; container
   `Data Source=/data/pho.db`); `Pho:AdminPort`, `Pho:MockPort`; `Pho:ReceivedRequestRetentionHours`
-  (default 24); `Pho:PathBase`. No key yet for configuration-history retention (not implemented).
+  (default 24); `Pho:ConfigHistoryRetentionDays` (default 365, env `Pho__ConfigHistoryRetentionDays`);
+  `Pho:PathBase`.
 - **Export format.** JSON download from admin `/export` (`application/json`, attachment
   `pho-mocks.json`): the serialized `ConfigSnapshot` { Stubs, Groups }, enums as strings. Import reads
   JSON (max 10 MB via InputFile); `JsonException` -> "The file is not valid JSON."; null Stubs/Groups
   -> "The file is not a valid Pho export."; missing `IgnoreCase` deserializes to false (backward
   compatibility).
 
+### Built-in help and `/llms.txt` (SPEC.md F15)
+
+- One source: `src/Pho.Web/Help/help.md`, an `EmbeddedResource` with `LogicalName`
+  `Pho.Web.Help.help.md`. `HelpDocument.Markdown(baseUrl)` returns it with the token
+  `{{BASE_URL}}` replaced by the absolute, slash-terminated admin base URL (scheme + host +
+  PathBase + `/`), so the text can state the agent interface both relative (`mcp`) and absolute.
+  `HelpDocument.Html(baseUrl)` renders the same text with Markdig (`ToHtml`; pipeline with
+  `DisableHtml()`, so raw HTML in the text is escaped, never passed through).
+- `/help` (`Help.razor`) is a static SSR page (no render mode): `<article class="help">` with the
+  rendered HTML, base URL from `NavigationManager.BaseUri` (which reflects PathBase and forwarded
+  host/proto).
+- `/llms.txt` is a `MapGet` next to `/export`, after the PathBase middleware (admin port only,
+  honours `Pho:PathBase` and `X-Forwarded-Prefix`), `text/markdown; charset=utf-8`,
+  `Cache-Control: no-store` (the text names the request's own address), base URL from
+  `HelpDocument.BaseUrl(request)`.
+- Links inside `help.md` are relative (`./`, `received`, `llms.txt`), so they resolve against
+  `<base href>` on the page and against the `llms.txt` URL (the same directory) for agents.
+- Scenarios: `F15-Built-in-help.feature` (`HelpSteps`): headings and links of the Markdown equal
+  those of the page; the help's topics are its `##` headings, so renaming one means updating the
+  scenario's topic table.
+
+### Accessibility mechanism (SPEC.md F14)
+
+- Layout: `<div class="page">` holding `<header>` (brand `<p class="brand">`, not a heading;
+  `<nav aria-label="Main">` with Stubs, Received requests, Help; theme buttons in
+  `role="group" aria-label="Theme"`) and `<main>`. Each page has its own `<h1>` (which
+  `FocusOnNavigate` focuses) and `<PageTitle>` "<View> — Pho"; `App.razor` has no fixed `<title>`
+  (HeadOutlet renders it). Stubs title: "Stubs — Pho", "New stub — Pho" or "Edit stub '<name>' —
+  Pho" (name or default name). Not found: "Not found — Pho".
+- Tree (`GroupTreeView`): the top-level drop area sits after (outside) the tree element, because
+  a tree may only contain tree items. `role="tree"`, `aria-label="Stubs and groups"`,
+  `aria-multiselectable`, `aria-activedescendant` = the active row's element id
+  (`tree-row-<guid>`); rows are a flat list of `role="treeitem"` with `aria-level` (depth + 1),
+  `aria-selected`, and `aria-expanded` only on groups with contents.
+- Live regions: Stubs `<p class="status" role="status" aria-live="polite">` (always rendered),
+  set through `Announce(message)`, which bumps `_statusSeq`; the text sits in a
+  `<span @key="_statusSeq" data-announcement=...>` so the same words twice replace the node and
+  are announced again. Opening a different stub clears `_status`. A failed import clears the
+  status (its `role="alert"` error, also keyed by `_statusSeq`, is the only announcement);
+  editor errors `<ul class="errors" role="alert">`; import error `role="alert"`; `BodyEditor`
+  verdict inside an always-present `role="status"` span; received-requests: one always-present
+  `<p role="status" aria-live="polite">` whose text (`Summary`) is the count/page or "No received
+  requests."; details toggle `aria-expanded`.
+- Status texts (exact, asserted by scenarios where quoted): "Saved '<name>'.", "Not saved: <n>
+  problem(s) to fix.", "Duplicated as '<name>'.", "Deleted <plan>.", "Moved <n> row(s).",
+  "Nothing was moved." / "Nothing was moved: a group cannot go inside itself or a group within
+  it." (`TreeMoveRules.IntoOwnSubtree`), "Not moved: <errors>" (a `CommandRejectedException`
+  from `MoveAsync`, e.g. the destination was deleted by an agent; the page then reloads), "Group
+  not added: <errors>", "Enabled/Disabled <n> stub(s).", "Added group '<name>'.", "Undone.",
+  "Redone.", "Imported the configuration.", "Import failed.", "Reverted to the saved version.".
+- `data-testid` on key controls: `status`, `export`, `import-mode`, `import-file`, `new-stub`,
+  `add-group`, `delete-selected`, `move-target`, `move-selected`, `undo`, `redo`, `save`,
+  `revert`, `duplicate`, `close`, and on group rows `rename-group`, `rename-input`, `rename-save`,
+  `rename-cancel`; the tree has `id="stub-tree"`.
+- Stale state after reloads: `LoadAsync` resets `_moveTargetId` / `_newGroupParentId` to the top
+  level when their group no longer exists. After a successful move (button or drop) the open
+  draft's and baseline's `GroupId` are refreshed from the reloaded stubs, so a later save does not
+  move the stub back. The edit title uses the baseline's (saved) name.
+- Accessible names: rule rows `aria-label` "<Noun> name/rule/value", "Ignore case"; response
+  header rows "Response header name/value"; body boxes `BodyEditor Label` ("Request body value",
+  "Response body"); "New group name"; received filters "Method filter", "Path filter"; the
+  import picker is wrapped in `<label>Import file</label>`.
+- Checks (`Support/Accessibility.cs`): `UnnamedControls` (fields need a wrapping label with its
+  own words, `label[for]`, `aria-label` or `aria-labelledby`; buttons/links need words or
+  `aria-label`; also flags ids used more than once, since labels point at ids); `HiddenText`
+  (elements with words that are `hidden`, `aria-hidden="true"`, styled invisible inline or
+  `sr-only`/`visually-hidden`/`hidden`; HTML comments other than Blazor's markers; `<meta>` other
+  than charset/viewport), run over every served page and over the interactive stubs screen with
+  the editor and delete confirmation open. Limit: it does not evaluate the stylesheet, so a CSS
+  rule hiding some other class would go unnoticed; never hide worded content with CSS. bUnit renders pages without the layout, so served pages
+  are also checked over HTTP; page titles of interactive state are read by rendering `HeadOutlet`
+  in the same bUnit context.
+
 ### Reverse proxy mechanics
 
-- Every link the UI emits is relative to `<base href>` (navigation `./`, `received`; export
+- Every link the UI emits is relative to `<base href>` (navigation `./`, `received`, `help`; export
   `export`; Blazor script `_framework/blazor.web.js`). An absolute app link such as `/received`
   would resolve to the proxy root: that is a defect.
 - `<base href>` = `Request.PathBase` + trailing `/`, or `/` when empty (`App.razor` `BaseHref`).

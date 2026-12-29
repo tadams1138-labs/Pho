@@ -56,6 +56,50 @@ public sealed class TreeSteps(Screens ui, Configuration config)
     [When("""^I drag "([^"]*)" to the top level$""")]
     public Task DragToTop(string label) => ui.Drag(label, null);
 
+    // ---- moving without dragging ---------------------------------------------------------------
+
+    private AngleSharp.Dom.IElement MoveTargetPicker()
+        => ui.Stubs.FindAll(".toolbar label").First(l => Screens.Text(l).StartsWith("Move selected to")).QuerySelector("select")!;
+
+    [When("""^I move the selection into "([^"]*)"$""")]
+    public async Task MoveSelectionInto(string group)
+    {
+        await ui.Choose(MoveTargetPicker(), (await config.Group(group)).Id.ToString());
+        await ui.Click("Move selected");
+    }
+
+    [When("I move the selection to the top level")]
+    public async Task MoveSelectionToTop()
+    {
+        await ui.Choose(MoveTargetPicker(), "");
+        await ui.Click("Move selected");
+    }
+
+    [When("""^I choose "([^"]*)" as where to move the selection$""")]
+    public async Task ChooseMoveTarget(string group)
+        => await ui.Choose(MoveTargetPicker(), (await config.Group(group)).Id.ToString());
+
+    [When("I move the selection to the chosen destination")]
+    public Task MoveToChosen() => ui.Click("Move selected");
+
+    [Then("the screen says the move was refused")]
+    public void MoveRefused() => Screens.Text(ui.Stubs.Find("[role=status]")).Should().StartWith("Not moved:");
+
+    [Then("the destination for moving is the top level")]
+    public void MoveTargetIsTop() => SelectedOption(MoveTargetPicker()).Should().Be("");
+
+    [Then("a new group would be added at the top level")]
+    public void NewGroupAtTop() => SelectedOption(ParentPicker()).Should().Be("");
+
+    private static string SelectedOption(AngleSharp.Dom.IElement select) => select.GetAttribute("value") ?? "";
+
+    [When("""^I start renaming the group "([^"]*)"$""")]
+    public Task StartRename(string group)
+        => ui.Row(group).QuerySelector($"button[aria-label='Rename {group}']")!.ClickAsync(new MouseEventArgs());
+
+    [Then("^the move action is (offered|not offered)$")]
+    public void MoveOffered(string offered) => Screens.IsOffered(ui.Button("Move selected")).Should().Be(offered == "offered");
+
     [When("""^I add a group "([^"]*)"$""")]
     public async Task AddGroup(string name)
     {
@@ -79,12 +123,20 @@ public sealed class TreeSteps(Screens ui, Configuration config)
     [When("""^I rename the group "([^"]*)" to "([^"]*)"$""")]
     public async Task Rename(string group, string name)
     {
-        await ui.ClickRow(group);
-        var rename = ui.FindButton("Rename")
-                     ?? throw new InvalidOperationException("The stubs screen offers no way to rename a group.");
-        await rename.ClickAsync(new MouseEventArgs());
-        await ui.Type(ui.Stubs.Find("input[placeholder='Group name']"), name);
+        await ui.Row(group).QuerySelector($"button[aria-label='Rename {group}']")!.ClickAsync(new MouseEventArgs());
+
+        // Only one row is ever being renamed, and a row in that state carries no label.
+        await ui.Type(ui.Stubs.Find("input[aria-label='Group name']"), name);
+        await ui.Stubs.Find("button.rename-save").ClickAsync(new MouseEventArgs());
     }
+
+    [When("""^the group "([^"]*)" is deleted by someone else$""")]
+    public async Task DeletedElsewhere(string group)
+        => await config.Delete(group);
+
+    [Then("the rename is refused")]
+    public void RenameRefused() => ui.Stubs.FindAll(".rename-error").Should().ContainSingle()
+        .Which.TextContent.Should().Contain("does not exist");
 
     [Then("""^the stub tree shows "([^"]*)"$""")]
     public void TreeShows(string label) => ui.VisibleLabels.Should().Contain(label);
@@ -121,7 +173,7 @@ public sealed class TreeSteps(Screens ui, Configuration config)
 
     [Then("no row carries a delete button of its own")]
     public void NoRowDeleteButtons()
-        => ui.Rows.SelectMany(r => r.QuerySelectorAll("button")).Should().OnlyContain(b => b.ClassList.Contains("twisty"));
+        => ui.Rows.SelectMany(r => r.QuerySelectorAll("button")).Should().NotContain(b => (b.GetAttribute("aria-label") ?? "").Contains("Delete") || b.TextContent.Contains("Delete"));
 
     [Then("""^the group "([^"]*)" is (expanded|collapsed)$""")]
     public void GroupState(string group, string state) => ui.IsExpanded(group).Should().Be(state == "expanded");
